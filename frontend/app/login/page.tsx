@@ -40,16 +40,16 @@ function LoginForm() {
   return (
     <main className="auth-shell">
       <form className="auth-card" onSubmit={onSubmit} noValidate>
-        <div style={{ textAlign: "center", marginBottom: "1.25rem" }}>
+        <div className="auth-header">
           <img
             src="/logo-kch.png"
             alt="Kalbe Consumer Health"
-            style={{ height: "46px", width: "auto", margin: "0 auto 1.25rem", display: "block" }}
+            className="auth-logo"
           />
-          <h1 style={{ fontSize: "1.35rem", fontWeight: 700, margin: "0 0 0.35rem", color: "var(--text)", letterSpacing: "-0.01em" }}>
+          <h1 className="auth-title">
             Gap Assessment Online
           </h1>
-          <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--muted)" }}>
+          <p className="auth-subtitle">
             Log in to your compliance account
           </p>
         </div>
@@ -60,7 +60,7 @@ function LoginForm() {
         {error && <div className="alert alert-error" role="alert" id="login-error">{error}</div>}
 
         <div className="field">
-          <label htmlFor="username" style={{ fontSize: "0.82rem", fontWeight: 500, color: "var(--text)" }}>Username</label>
+          <label htmlFor="username" className="auth-label">Username</label>
           <input
             id="username"
             value={username}
@@ -84,21 +84,9 @@ function LoginForm() {
         />
 
         <button
-          className="btn btn-primary btn-block"
+          className="btn btn-primary btn-block auth-submit"
           type="submit"
           disabled={busy || !username || !password}
-          style={{
-            height: "42px",
-            fontSize: "0.925rem",
-            fontWeight: 600,
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "0.5rem",
-            borderRadius: "8px",
-            boxShadow: "0 4px 14px rgba(0, 104, 55, 0.25)",
-            marginTop: "1.25rem",
-          }}
         >
           <span>{busy ? "Logging in…" : "Log in"}</span>
           <svg
@@ -117,42 +105,20 @@ function LoginForm() {
           </svg>
         </button>
 
-        <div
-          style={{
-            textAlign: "center",
-            marginTop: "1.5rem",
-            paddingTop: "0.9rem",
-            borderTop: "1px solid var(--border)",
-            fontSize: "0.76rem",
-            color: "var(--muted)",
-            display: "flex",
-            flexDirection: "column",
-            gap: "0.25rem",
-          }}
-        >
+        <div className="auth-meta">
           <div>
-            Gap Assessment Online • <span style={{ fontWeight: 600, color: "var(--primary)" }}>Kalbe Consumer Health</span>
+            Gap Assessment Online • <span className="auth-brand">Kalbe Consumer Health</span>
           </div>
-          <div style={{ fontSize: "0.72rem", color: "#94a3b8" }}>
+          <div className="auth-meta-sub">
             Developed by Shendy Tria
           </div>
-          <div style={{ fontSize: "0.72rem", color: "#94a3b8" }}>
+          <div className="auth-meta-sub">
             Version 1.0.0
           </div>
         </div>
       </form>
 
-      <footer
-        style={{
-          marginTop: "1.25rem",
-          textAlign: "center",
-          fontSize: "0.55rem",
-          fontWeight: 600,
-          letterSpacing: "0.03em",
-          color: "#94a3b8",
-          textTransform: "uppercase",
-        }}
-      >
+      <footer className="auth-footer">
         © 2026 GAP ASSESSMENT ONLINE. ALL RIGHTS RESERVED.
       </footer>
     </main>

@@ -44,22 +44,24 @@ export function Toast({ toast, onClose, duration = 4000 }: ToastProps) {
         alignItems: "flex-start",
         gap: "0.75rem",
         padding: "0.85rem 1.15rem",
-        borderRadius: "10px",
+        borderRadius: "12px",
         background: isErr
-          ? "var(--err-bg)"
+          ? "rgba(254, 242, 242, 0.86)"
           : isWarn
-          ? "#fffbeb"
+          ? "rgba(255, 251, 235, 0.88)"
           : isInfo
-          ? "var(--info-bg)"
-          : "var(--surface)",
+          ? "rgba(232, 245, 237, 0.86)"
+          : "rgba(255, 255, 255, 0.84)",
+        backdropFilter: "blur(18px) saturate(170%)",
+        WebkitBackdropFilter: "blur(18px) saturate(170%)",
         border: `1px solid ${
           isErr
             ? "var(--err-border)"
             : isWarn
-            ? "#fde68a"
+            ? "rgba(253, 230, 138, 0.9)"
             : isInfo
             ? "var(--info-border)"
-            : "var(--border)"
+            : "rgba(255, 255, 255, 0.85)"
         }`,
         color: isErr
           ? "var(--err-text)"
@@ -68,7 +70,7 @@ export function Toast({ toast, onClose, duration = 4000 }: ToastProps) {
           : isInfo
           ? "var(--primary)"
           : "var(--text)",
-        boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.08)",
+        boxShadow: "0 14px 34px -8px rgba(10, 46, 28, 0.16), 0 4px 12px -4px rgba(10, 46, 28, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.85)",
         fontSize: "0.875rem",
         lineHeight: 1.45,
         animation: "slideInDown 0.22s cubic-bezier(0.16, 1, 0.3, 1)",

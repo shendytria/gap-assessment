@@ -3,12 +3,21 @@ import type { NextRequest } from "next/server";
 
 export function middleware(request: NextRequest) {
   const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
-  
-  // CSP ketat tanpa 'unsafe-inline' dan tanpa 'unsafe-eval'
+  const isDev = process.env.NODE_ENV === "development";
+
+  // Di development, Next.js DevTools overlay & HMR butuh 'unsafe-eval' dan 'unsafe-inline' style.
+  // Di production (untuk deploy & OWASP ZAP scan), CSP ketat menggunakan nonce tanpa 'unsafe-*'.
+  const scriptSrc = isDev
+    ? `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' 'unsafe-eval';`
+    : `script-src 'self' 'nonce-${nonce}' 'strict-dynamic';`;
+  const styleSrc = isDev
+    ? `style-src 'self' 'unsafe-inline';`
+    : `style-src 'self' 'nonce-${nonce}';`;
+
   const cspHeader = `
     default-src 'self';
-    script-src 'self' 'nonce-${nonce}' 'strict-dynamic';
-    style-src 'self' 'nonce-${nonce}';
+    ${scriptSrc}
+    ${styleSrc}
     img-src 'self' blob: data:;
     font-src 'self' data:;
     connect-src 'self';

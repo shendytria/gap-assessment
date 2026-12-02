@@ -7,6 +7,36 @@ function escapeHtml(input: string): string {
     .replace(/'/g, "&#39;");
 }
 
+function cloneWithoutInlineStyleAttr(src: Node, targetDoc: Document): Node {
+  if (src.nodeType === Node.TEXT_NODE) {
+    return targetDoc.createTextNode(src.textContent ?? "");
+  }
+  if (src.nodeType !== Node.ELEMENT_NODE) {
+    return targetDoc.importNode(src, false);
+  }
+  const srcEl = src as HTMLElement;
+  const dstEl = srcEl.namespaceURI && srcEl.namespaceURI !== "http://www.w3.org/1999/xhtml"
+    ? targetDoc.createElementNS(srcEl.namespaceURI, srcEl.tagName)
+    : targetDoc.createElement(srcEl.tagName);
+
+  for (const attr of Array.from(srcEl.attributes)) {
+    if (attr.name.toLowerCase() === "style") continue;
+    dstEl.setAttribute(attr.name, attr.value);
+  }
+  // Terapkan inline style melalui CSSOM agar tetap mematuhi CSP ketat tanpa 'unsafe-inline'
+  if (srcEl.style && (dstEl as HTMLElement).style) {
+    const dstStyle = (dstEl as HTMLElement).style;
+    for (let i = 0; i < srcEl.style.length; i++) {
+      const prop = srcEl.style[i];
+      dstStyle.setProperty(prop, srcEl.style.getPropertyValue(prop), srcEl.style.getPropertyPriority(prop));
+    }
+  }
+  for (const child of Array.from(srcEl.childNodes)) {
+    dstEl.appendChild(cloneWithoutInlineStyleAttr(child, targetDoc));
+  }
+  return dstEl;
+}
+
 export function exportToPdf(elementId: string, filename: string): Promise<void> {
   return new Promise((resolve) => {
     if (!/^[a-zA-Z0-9_-]+$/.test(elementId)) {
@@ -22,6 +52,10 @@ export function exportToPdf(elementId: string, filename: string): Promise<void> 
 
     const cleanFilename = filename.endsWith(".pdf") ? filename : `${filename}.pdf`;
     const safeTitle = escapeHtml(cleanFilename);
+    const activeNonce =
+      document.querySelector<HTMLScriptElement>("script[nonce]")?.nonce ||
+      document.querySelector("script[nonce]")?.getAttribute("nonce") ||
+      "";
 
     try {
       let iframe = document.getElementById("pdf-print-iframe") as HTMLIFrameElement;
@@ -45,6 +79,7 @@ export function exportToPdf(elementId: string, filename: string): Promise<void> 
         return;
       }
 
+      const nonceAttr = activeNonce ? ` nonce="${escapeHtml(activeNonce)}"` : "";
       frameDoc.open();
       frameDoc.write(`
         <!DOCTYPE html>
@@ -52,7 +87,7 @@ export function exportToPdf(elementId: string, filename: string): Promise<void> 
           <head>
             <meta charset="utf-8" />
             <title>${safeTitle}</title>
-            <style>
+            <style${nonceAttr}>
               @page {
                 size: A4 landscape;
                 margin: 0;
@@ -111,12 +146,11 @@ export function exportToPdf(elementId: string, filename: string): Promise<void> 
               }
             </style>
           </head>
-          <body>
-            ${element.outerHTML}
-          </body>
+          <body></body>
         </html>
       `);
       frameDoc.close();
+      frameDoc.body.appendChild(cloneWithoutInlineStyleAttr(element, frameDoc));
 
       const images = Array.from(frameDoc.images);
       let printed = false;

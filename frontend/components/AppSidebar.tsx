@@ -147,31 +147,11 @@ export default function AppSidebar({ minimal = false }: { minimal?: boolean }) {
       )}
 
       {/* Direct Logout Button */}
-      <div style={{ padding: "0.5rem 0.75rem", borderTop: "1px solid var(--border-color, #e5e7eb)" }}>
+      <div className="sidebar-logout-wrap">
         <button
           type="button"
           onClick={() => logout()}
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "0.625rem",
-            width: "100%",
-            padding: "0.55rem 0.85rem",
-            borderRadius: "0.5rem",
-            border: "1px solid #fee2e2",
-            background: "#fff5f5",
-            color: "#dc2626",
-            fontSize: "0.85rem",
-            fontWeight: 600,
-            cursor: "pointer",
-            transition: "all 0.15s ease",
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.background = "#fee2e2";
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.background = "#fff5f5";
-          }}
+          className="sidebar-logout-btn"
         >
           <svg
             viewBox="0 0 24 24"
