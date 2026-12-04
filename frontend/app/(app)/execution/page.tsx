@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSession } from "@/lib/session";
 import { api } from "@/lib/api";
@@ -88,7 +88,7 @@ export default function ExecutionPage() {
   const [myOnly, setMyOnly] = useState(false);
   const [siteFilter, setSiteFilter] = useState("");
   const [sites, setSites] = useState<{ id: number; code: string; name: string }[]>([]);
-  const [toast, setToast] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [toast, setToast] = useState<{ type: "ok" | "err" | "warn"; text: string } | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
@@ -146,10 +146,32 @@ export default function ExecutionPage() {
       .finally(() => setLoading(false));
   };
 
+  const autoOpenedRef = useRef(false);
+
   useEffect(() => {
     setPage(1);
     loadPlans();
   }, [myOnly, siteFilter]);
+
+  useEffect(() => {
+    if (loading || autoOpenedRef.current || plans.length === 0) return;
+    const params = new URLSearchParams(window.location.search);
+    const openPlanId = params.get("openPlanId");
+    if (!openPlanId) return;
+    const action = params.get("action") || "update";
+    const target = plans.find((p) => String(p.actionPlanId) === openPlanId);
+    autoOpenedRef.current = true;
+    window.history.replaceState({}, "", "/execution");
+    if (!target) return;
+
+    if (action === "verify" && target.canVerify) {
+      openVerifyModal(target);
+    } else if (action === "verify_due" && me?.user.role === "CO_GAP_SUPERVISOR" && target.pendingDueChange) {
+      openDueVerifyModal(target);
+    } else if (target.canUpdate) {
+      openUpdateModal(target);
+    }
+  }, [loading, plans]);
 
   const total = (plans || []).length;
   const pagedPlans = (plans || []).slice((page - 1) * pageSize, page * pageSize);
@@ -281,14 +303,20 @@ export default function ExecutionPage() {
     if (!verifyPlan) return;
     setVerifyErr(null);
 
+    const willReturn = verifyClauseStatus === "50" || verifyClauseStatus === "0";
+    if (willReturn && !verifyNotes.trim()) {
+      setVerifyErr("Verification notes are required when status is 50% or 0% (task will be returned to PIC Area).");
+      return;
+    }
+
     setVerifying(true);
     try {
-      const res = await api<{ enteredStage2: boolean; gapNo: string }>(
+      const res = await api<{ enteredStage2: boolean; returnedToPic?: boolean; gapNo: string }>(
         `/api/action-plans/${verifyPlan.actionPlanId}/verify`,
         {
           method: "POST",
           body: {
-            approve: true,
+            approve: !willReturn,
             clauseStatus: verifyClauseStatus,
             notes: verifyNotes.trim(),
           },
@@ -296,10 +324,12 @@ export default function ExecutionPage() {
       );
       setVerifyPlan(null);
       setToast({
-        type: "ok",
-        text: res?.enteredStage2
-          ? `Action Plan terverifikasi dan seluruh rencana selesai. Dokumen ${res.gapNo} resmi memasuki Approval Stage 2.`
-          : "Action Plan berhasil diverifikasi oleh Supervisor.",
+        type: res?.returnedToPic ? "warn" : "ok",
+        text: res?.returnedToPic
+          ? `Clause marked as ${verifyClauseStatus}% and returned to PIC Area (In Progress) to complete evidence until 100%.`
+          : res?.enteredStage2
+            ? `Action Plan verified and all clauses reached 100%. Document ${res.gapNo} has advanced to Approval Stage 2.`
+            : "Action Plan successfully verified as 100% / N/A by Supervisor.",
       });
       loadPlans();
     } catch (err: any) {
@@ -450,8 +480,8 @@ export default function ExecutionPage() {
                   p.monitoringStatus === "Overdue"
                     ? "badge-err"
                     : p.monitoringStatus === "On time"
-                    ? "badge-ok"
-                    : "badge-warn";
+                      ? "badge-ok"
+                      : "badge-warn";
 
                 return (
                   <tr key={p.actionPlanId}>
@@ -657,7 +687,7 @@ export default function ExecutionPage() {
                     <line x1="12" y1="8" x2="12" y2="12" />
                     <line x1="12" y1="16" x2="12.01" y2="16" />
                   </svg>
-                  Catatan Penolakan Stage 2 {selectedPlan.returnedByName ? `oleh ${selectedPlan.returnedByName}` : ""}:
+                  Stage 2 Rejection Notes {selectedPlan.returnedByName ? `by ${selectedPlan.returnedByName}` : ""}:
                 </div>
                 <div style={{ marginTop: "0.25rem", fontStyle: "italic", lineHeight: 1.4 }}>
                   &ldquo;{selectedPlan.returnNotes}&rdquo;
@@ -842,8 +872,8 @@ export default function ExecutionPage() {
                   {submitting
                     ? "Saving..."
                     : progressStatus === "COMPLETED"
-                    ? "Completed – Submit for Verification"
-                    : "Save Progress"}
+                      ? "Completed – Submit for Verification"
+                      : "Save Progress"}
                 </button>
               </div>
             </form>
@@ -921,28 +951,44 @@ export default function ExecutionPage() {
                   value={verifyClauseStatus}
                   onChange={(e) => setVerifyClauseStatus(e.target.value as "100" | "50" | "0" | "NA")}
                 >
-                  <option value="100">100% — Comply</option>
-                  <option value="50">50% — Partially Comply</option>
-                  <option value="0">0% — Not Comply</option>
-                  <option value="NA">N/A — Not Applicable</option>
+                  <option value="100">100% — Comply (Verified)</option>
+                  <option value="50">50% — Partially Comply (Return to PIC Area)</option>
+                  <option value="0">0% — Not Comply (Return to PIC Area)</option>
+                  <option value="NA">N/A — Not Applicable (Verified)</option>
                 </select>
                 <p className="muted small" style={{ margin: "0.25rem 0 0" }}>
-                  Determine the final compliance percentage based on the evidence evaluated.
+                  Only 100% or N/A clauses can be marked Verified and advance to Stage 2 / Closed.
                 </p>
               </div>
 
+              {(verifyClauseStatus === "50" || verifyClauseStatus === "0") && (
+                <div className="alert alert-warn" style={{ marginTop: "0.5rem" }}>
+                  <strong>Returned to PIC Area:</strong> Because this clause is still {verifyClauseStatus}%, it will stay <strong>In Progress</strong> and be returned to PIC Area to complete the evidence until 100% compliance is achieved.
+                </div>
+              )}
+
               <div className="field">
                 <label htmlFor="verifyNotes">
-                  Supervisor Verification Notes (Optional)
+                  Supervisor Verification Notes{" "}
+                  {verifyClauseStatus === "50" || verifyClauseStatus === "0" ? (
+                    <span style={{ color: "#c52a2a" }}>*</span>
+                  ) : (
+                    "(Optional)"
+                  )}
                 </label>
                 <textarea
                   id="verifyNotes"
                   rows={3}
                   className="filter-input"
                   style={{ width: "100%", height: "auto" }}
-                  placeholder="Supervisor verification notes..."
+                  placeholder={
+                    verifyClauseStatus === "50" || verifyClauseStatus === "0"
+                      ? "Explain what additional evidence or correction PIC Area must complete..."
+                      : "Supervisor verification notes..."
+                  }
                   value={verifyNotes}
                   onChange={(e) => setVerifyNotes(e.target.value)}
+                  required={verifyClauseStatus === "50" || verifyClauseStatus === "0"}
                 />
               </div>
 
@@ -950,8 +996,21 @@ export default function ExecutionPage() {
                 <button type="button" className="btn btn-ghost" onClick={() => setVerifyPlan(null)}>
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-primary" disabled={verifying}>
-                  {verifying ? "Memverifikasi..." : "Verify & Advance to Stage 2"}
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  style={
+                    verifyClauseStatus === "50" || verifyClauseStatus === "0"
+                      ? { background: "#c52a2a", borderColor: "#c52a2a" }
+                      : undefined
+                  }
+                  disabled={verifying}
+                >
+                  {verifying
+                    ? "Processing..."
+                    : verifyClauseStatus === "50" || verifyClauseStatus === "0"
+                      ? `Return to PIC Area (${verifyClauseStatus}%)`
+                      : "Verify & Advance to Stage 2"}
                 </button>
               </div>
             </form>

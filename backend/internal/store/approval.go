@@ -134,7 +134,7 @@ func (s *Store) ActOnApproval(ctx context.Context, actorUserID int, approvalID i
 			WHERE a.approval_id = $1 AND a.result = 'PENDING'
 			FOR UPDATE OF a, g`, approvalID).Scan(&assignedUID, &gapID, &cycle, &stepSeq, &stage, &wfStatus)
 		if err != nil {
-			return httpx.NewError(http.StatusConflict, "ALREADY_PROCESSED", "Approval tidak ditemukan atau sudah diproses.")
+			return httpx.NewError(http.StatusConflict, "ALREADY_PROCESSED", "Approval not found or already processed.")
 		}
 		if wfStatus == "ARCHIVED" {
 			_, _ = tx.Exec(ctx, `UPDATE approval SET result = 'SKIPPED' WHERE gap_id = $1 AND result = 'PENDING'`, gapID)
@@ -247,17 +247,17 @@ func (s *Store) ActOnApproval(ctx context.Context, actorUserID int, approvalID i
 			if tx.QueryRow(ctx, `SELECT gap_no, site_id FROM gap_document WHERE gap_id = $1`, gapID).Scan(&gapNo, &docSiteID) == nil {
 				if stage == "STAGE1" {
 					_ = notifyPICForActionPlanTx(ctx, tx, gapID, gapNo, docSiteID,
-						fmt.Sprintf("[%s] Stage 1 Ditolak - Revisi Action Plan", gapNo),
+						fmt.Sprintf("[%s] Stage 1 Rejected - Action Plan Revision Required", gapNo),
 						fmt.Sprintf("Document %s rejected at Approval Stage 1 (%s). Please revise the Action Plan.", gapNo, notes))
 					_ = notifySupervisorsForSiteTx(ctx, tx, docSiteID, "APPROVAL_REJECTED", &gapID, nil,
-						fmt.Sprintf("[%s] Stage 1 Ditolak", gapNo),
+						fmt.Sprintf("[%s] Stage 1 Rejected", gapNo),
 						fmt.Sprintf("Document %s rejected at Approval Stage 1 (%s) and returned to PIC Area.", gapNo, notes))
 				} else if stage == "STAGE2" {
 					_ = notifyPICForActionPlanTx(ctx, tx, gapID, gapNo, docSiteID,
-						fmt.Sprintf("[%s] Stage 2 Ditolak - Revisi Evidence", gapNo),
+						fmt.Sprintf("[%s] Stage 2 Rejected - Evidence Revision Required", gapNo),
 						fmt.Sprintf("Evidence document %s rejected at Approval Stage 2 (%s). Please update the evidence in the Execution section.", gapNo, notes))
 					_ = notifySupervisorsForSiteTx(ctx, tx, docSiteID, "APPROVAL_REJECTED", &gapID, nil,
-						fmt.Sprintf("[%s] Stage 2 Ditolak", gapNo),
+						fmt.Sprintf("[%s] Stage 2 Rejected", gapNo),
 						fmt.Sprintf("Approval Stage 2 document %s rejected (%s) and returned to the Execution stage.", gapNo, notes))
 				}
 			}
@@ -294,7 +294,7 @@ func (s *Store) ActOnApproval(ctx context.Context, actorUserID int, approvalID i
 						WHERE gap_id = $1`, gapID)
 					if gapNo != "" {
 						_ = notifyPICForActionPlanTx(ctx, tx, gapID, gapNo, docSiteID,
-							fmt.Sprintf("[%s] Approved Stage 1 - Mulai Execution", gapNo),
+							fmt.Sprintf("[%s] Approved Stage 1 - Start Execution", gapNo),
 							fmt.Sprintf("Document %s has been approved at Stage 1. Please execute the Action Plan and upload evidence in the Execution section.", gapNo))
 						_ = notifySupervisorsForSiteTx(ctx, tx, docSiteID, "STAGE1_APPROVED", &gapID, nil,
 							fmt.Sprintf("[%s] Approved Stage 1", gapNo),

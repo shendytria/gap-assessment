@@ -180,7 +180,7 @@ export default function Lampiran1Modal({ doc, onClose }: Props) {
         }
         setEvidenceMap(m);
       })
-      .catch(() => {});
+      .catch(() => { });
   }, [doc.gapId]);
 
   const handleDownload = async () => {
@@ -225,19 +225,19 @@ export default function Lampiran1Modal({ doc, onClose }: Props) {
       { key: "qs-mgr", roleLabel: "QS Manager", item: mgrQs },
       ...(mgrQa
         ? [
-            {
-              key: "qa-mgr",
-              roleLabel: doc.siteCode ? `QA Manager ${doc.siteCode}` : "QA Manager",
-              item: mgrQa,
-            },
-          ]
+          {
+            key: "qa-mgr",
+            roleLabel: doc.siteCode ? `QA Manager ${doc.siteCode}` : "QA Manager",
+            item: mgrQa,
+          },
+        ]
         : []),
       ...(managerAreas.length > 0
         ? managerAreas.map((m, idx) => ({
-            key: `mgr-area-${m.approvalId}-${idx}`,
-            roleLabel: m.departmentCode ? `Manager Area (${m.departmentCode})` : "Manager Area",
-            item: m,
-          }))
+          key: `mgr-area-${m.approvalId}-${idx}`,
+          roleLabel: m.departmentCode ? `Manager Area (${m.departmentCode})` : "Manager Area",
+          item: m,
+        }))
         : [{ key: "mgr-area-empty", roleLabel: "Manager Area", item: undefined }]),
       ...(includeQoHead ? [{ key: "qo-head", roleLabel: "QO Div. Head", item: headQo }] : []),
     ];
@@ -262,9 +262,9 @@ export default function Lampiran1Modal({ doc, onClose }: Props) {
           ? slot.item.onBehalfOfName
             ? `${getDisplayInitials(slot.item.actedByInitials, slot.item.actedByName)} (o/b ${getDisplayInitials(slot.item.onBehalfOfInitials, slot.item.onBehalfOfName)})`
             : getDisplayInitials(
-                slot.item.actedByInitials || slot.item.assignedInitials,
-                slot.item.actedByName || slot.item.assignedName
-              )
+              slot.item.actedByInitials || slot.item.assignedInitials,
+              slot.item.actedByName || slot.item.assignedName
+            )
           : "-";
         const timestampStr = isApproved ? formatTimestampWIB(slot.item?.actedAt) : "";
 
@@ -329,7 +329,7 @@ export default function Lampiran1Modal({ doc, onClose }: Props) {
         <div className="report-modal-toolbar">
           <div>
             <h3 style={{ margin: 0, fontSize: "1.05rem", fontWeight: 700 }}>
-              Lampiran 1: Identifikasi, Evaluasi dan Rencana Pemenuhan
+              Appendix 1: Identification, Evaluation, and Compliance Plan
             </h3>
             <span style={{ fontSize: "0.82rem", color: "#64748b" }}>
               {doc.gapNo} • {doc.legalNumber}
@@ -338,11 +338,26 @@ export default function Lampiran1Modal({ doc, onClose }: Props) {
           <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
             <button
               type="button"
-              className="btn btn-primary"
+              className="btn btn-pdf"
               onClick={handleDownload}
               disabled={downloading}
             >
-              {downloading ? "Preparing PDF..." : "Download PDF"}
+              <svg
+                viewBox="0 0 24 24"
+                width="16"
+                height="16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>{downloading ? "Preparing PDF..." : "Download PDF"}</span>
             </button>
             <button type="button" className="btn btn-ghost" onClick={onClose}>
               Close
@@ -646,28 +661,28 @@ export default function Lampiran1Modal({ doc, onClose }: Props) {
                 const statusRaw = c.isInfo
                   ? "INFO"
                   : !c.isApplicable
-                  ? "NA"
-                  : c.status || c.proposedStatus || "-";
+                    ? "NA"
+                    : c.status || c.proposedStatus || "-";
                 const formattedStatus =
                   statusRaw === "100"
                     ? "100%"
                     : statusRaw === "50"
-                    ? "50%"
-                    : statusRaw === "0"
-                    ? "0%"
-                    : statusRaw;
+                      ? "50%"
+                      : statusRaw === "0"
+                        ? "0%"
+                        : statusRaw;
 
                 const deptDisplay = c.deptInControlAll
                   ? "All dept"
                   : c.deptInControlCodes && c.deptInControlCodes.length > 0
-                  ? c.deptInControlCodes.join(", ")
-                  : c.deptInControlCode || "-";
+                    ? c.deptInControlCodes.join(", ")
+                    : c.deptInControlCode || "-";
 
                 const coDeptDisplay = c.coDeptAll
                   ? "All dept"
                   : c.coDeptCodes && c.coDeptCodes.length > 0
-                  ? c.coDeptCodes.join(", ")
-                  : "-";
+                    ? c.coDeptCodes.join(", ")
+                    : "-";
 
                 const isComply100 =
                   c.isApplicable && !c.isInfo && c.inProcedure === true && c.inPractice === true;
@@ -676,12 +691,12 @@ export default function Lampiran1Modal({ doc, onClose }: Props) {
                 const execStatusLabel = naCell
                   ? ""
                   : c.executionStatus === "VERIFIED"
-                  ? "Closed"
-                  : c.executionStatus === "PENDING_VERIFICATION"
-                  ? "Pending"
-                  : c.actionPlanId
-                  ? "Open"
-                  : "";
+                    ? "Closed"
+                    : c.executionStatus === "PENDING_VERIFICATION"
+                      ? "Pending"
+                      : c.actionPlanId
+                        ? "Open"
+                        : "";
 
                 return (
                   <React.Fragment key={`${c.clauseNo}-${idx}`}>
@@ -748,19 +763,19 @@ export default function Lampiran1Modal({ doc, onClose }: Props) {
                           {!c.isApplicable
                             ? "-"
                             : c.inProcedure === true
-                            ? "YA"
-                            : c.inProcedure === false
-                            ? "TIDAK"
-                            : "-"}
+                              ? "YA"
+                              : c.inProcedure === false
+                                ? "TIDAK"
+                                : "-"}
                         </td>
                         <td style={{ ...tdBase, textAlign: "center" }}>
                           {!c.isApplicable
                             ? "-"
                             : c.inPractice === true
-                            ? "YA"
-                            : c.inPractice === false
-                            ? "TIDAK"
-                            : "-"}
+                              ? "YA"
+                              : c.inPractice === false
+                                ? "TIDAK"
+                                : "-"}
                         </td>
                         <td style={{ ...tdBase, textAlign: "center", fontWeight: 600 }}>
                           {formattedStatus}
@@ -860,8 +875,8 @@ export default function Lampiran1Modal({ doc, onClose }: Props) {
                           {naCell
                             ? ""
                             : c.apVerifiedByName || c.apVerifiedByInitials
-                            ? getDisplayInitials(c.apVerifiedByInitials, c.apVerifiedByName)
-                            : ""}
+                              ? getDisplayInitials(c.apVerifiedByInitials, c.apVerifiedByName)
+                              : ""}
                         </td>
                         <td style={{ ...tdBase, textAlign: "center" }}>{execStatusLabel}</td>
                       </tr>
@@ -925,8 +940,8 @@ export default function Lampiran1Modal({ doc, onClose }: Props) {
                   paddingLeft: "12px",
                 }}
               >
-                <div style={{ fontWeight: 700 }}>Lampiran 1 :WI-QO-QS-1023 rev.03</div>
-                <div style={{ marginTop: "14px", color: "#333333" }}>Halaman : 1/1</div>
+                <div style={{ fontWeight: 700 }}>Appendix 1 :WI-QO-QS-1023 rev.03</div>
+                <div style={{ marginTop: "14px", color: "#333333" }}>Page : 1/1</div>
               </div>
             </div>
           </div>

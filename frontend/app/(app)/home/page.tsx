@@ -37,12 +37,12 @@ type OutstandingGapTask = {
   categoryCode: string;
   workflowStatus: string;
   taskType:
-    | "DRAFT"
-    | "RETURNED_DRAFT"
-    | "SUPERVISOR_VERIFICATION"
-    | "ACTION_PLAN"
-    | "STAFF_REVIEW"
-    | "CLOSED_CYCLE";
+  | "DRAFT"
+  | "RETURNED_DRAFT"
+  | "SUPERVISOR_VERIFICATION"
+  | "ACTION_PLAN"
+  | "STAFF_REVIEW"
+  | "CLOSED_CYCLE";
   returnNotes: string;
   returnedByName: string;
   returnedAt: string | null;
@@ -94,7 +94,7 @@ export default function HomePage() {
     if (catFilter) params.set("categoryId", catFilter);
     api<DashboardData>(`/api/dashboard?${params.toString()}`)
       .then((d) => setData(d))
-      .catch(() => {})
+      .catch(() => { })
       .finally(() => setLoading(false));
   };
 
@@ -256,169 +256,170 @@ export default function HomePage() {
             me.user.role === "CO_GAP_SUPERVISOR" ||
             me.user.role === "PIC_AREA" ||
             (data?.userOutstandingDocs && data.userOutstandingDocs.length > 0)) && (
-            <section className="card">
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
-                <h2>My Outstanding</h2>
-                <Link
-                  href="/gap-analysis"
-                  className="btn btn-ghost"
-                  style={{ fontSize: "0.8rem", minHeight: "32px", padding: "0 0.6rem" }}
-                >
-                  View All
-                </Link>
-              </div>
+              <section className="card">
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
+                  <h2>My Outstanding</h2>
+                  <Link
+                    href="/gap-analysis"
+                    className="btn btn-ghost"
+                    style={{ fontSize: "0.8rem", minHeight: "32px", padding: "0 0.6rem" }}
+                  >
+                    View All
+                  </Link>
+                </div>
 
-              {(() => {
-                const docs = data?.userOutstandingDocs || [];
-                const execVerifs = data?.userExecutionVerifications || [];
-                const totalItems = docs.length + execVerifs.length;
+                {(() => {
+                  const docs = data?.userOutstandingDocs || [];
+                  const execVerifs = data?.userExecutionVerifications || [];
+                  const totalItems = docs.length + execVerifs.length;
 
-                if (totalItems === 0) {
+                  if (totalItems === 0) {
+                    return (
+                      <p className="muted small">
+                        {me.user.role === "CO_GAP_SUPERVISOR"
+                          ? "No outstanding documents or action plans waiting for verification."
+                          : me.user.role === "CO_GAP_STAFF"
+                            ? "No drafts or returned documents waiting to be worked on."
+                            : me.user.role === "PIC_AREA"
+                              ? "No documents waiting for Action Plan submission."
+                              : "No outstanding tasks."}
+                      </p>
+                    );
+                  }
+
                   return (
-                    <p className="muted small">
-                      {me.user.role === "CO_GAP_SUPERVISOR"
-                        ? "No outstanding documents or action plans waiting for verification."
-                        : me.user.role === "CO_GAP_STAFF"
-                        ? "No drafts or returned documents waiting to be worked on."
-                        : me.user.role === "PIC_AREA"
-                        ? "No documents waiting for Action Plan submission."
-                        : "No outstanding tasks."}
-                    </p>
-                  );
-                }
+                    <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
+                      {docs.slice(0, 5).map((d) => {
+                        const isReturned = d.taskType === "RETURNED_DRAFT";
+                        const isSupVerify = d.taskType === "SUPERVISOR_VERIFICATION";
+                        const isStaffReview = d.taskType === "STAFF_REVIEW";
+                        const isActionPlan = d.taskType === "ACTION_PLAN";
+                        const badgeClass = isReturned
+                          ? "badge-err"
+                          : isSupVerify || isStaffReview
+                            ? "badge-warn"
+                            : "badge-info";
+                        const badgeText = isReturned
+                          ? "Returned by Supervisor"
+                          : isSupVerify
+                            ? "Submitted for Verification"
+                            : isStaffReview
+                              ? "Action Plan Check"
+                              : isActionPlan
+                                ? "Action Plan Needed"
+                                : "Draft";
+                        const actionLabel = isSupVerify
+                          ? "Verify Document"
+                          : isReturned
+                            ? "Fix Return"
+                            : isStaffReview
+                              ? "Check Action Plan"
+                              : isActionPlan
+                                ? "Fill Action Plan"
+                                : "Continue Draft";
 
-                return (
-                  <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem" }}>
-                    {docs.slice(0, 5).map((d) => {
-                      const isReturned = d.taskType === "RETURNED_DRAFT";
-                      const isSupVerify = d.taskType === "SUPERVISOR_VERIFICATION";
-                      const isStaffReview = d.taskType === "STAFF_REVIEW";
-                      const isActionPlan = d.taskType === "ACTION_PLAN";
-                      const badgeClass = isReturned
-                        ? "badge-err"
-                        : isSupVerify || isStaffReview
-                        ? "badge-warn"
-                        : "badge-info";
-                      const badgeText = isReturned
-                        ? "Returned by Supervisor"
-                        : isSupVerify
-                        ? "Submitted for Verification"
-                        : isStaffReview
-                        ? "Action Plan Check"
-                        : isActionPlan
-                        ? "Action Plan Needed"
-                        : "Draft";
-                      const actionLabel = isSupVerify
-                        ? "Verify Document"
-                        : isReturned
-                        ? "Fix Return"
-                        : isStaffReview
-                        ? "Check Action Plan"
-                        : isActionPlan
-                        ? "Fill Action Plan"
-                        : "Continue Draft";
+                        return (
+                          <div
+                            key={`doc-${d.gapId}`}
+                            style={{
+                              padding: "0.75rem",
+                              border: `1px solid ${isReturned ? "var(--err-border)" : "var(--border)"}`,
+                              borderRadius: "8px",
+                              background: isReturned ? "var(--err-bg)" : "var(--surface)",
+                            }}
+                          >
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+                              <span className={`badge ${badgeClass}`}>{badgeText}</span>
+                              <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>
+                                {d.siteCode} • {d.categoryCode}
+                              </span>
+                            </div>
+                            <div style={{ fontWeight: 700, marginTop: "0.35rem" }}>{d.gapNo}</div>
+                            <div style={{ fontSize: "0.84rem", color: "var(--muted)" }}>
+                              {d.legalNumber} — {d.regulationTitle}
+                            </div>
+                            {(isReturned || isActionPlan) && d.returnNotes && (
+                              <div
+                                style={{
+                                  marginTop: "0.4rem",
+                                  padding: "0.45rem 0.6rem",
+                                  borderRadius: "6px",
+                                  background: "#fcf6e4",
+                                  color: "#7d5a00",
+                                  fontSize: "0.8rem",
+                                }}
+                              >
+                                <strong>Revision Notes{d.returnedByName ? ` (${d.returnedByName})` : ""}:</strong>{" "}
+                                {d.returnNotes}
+                              </div>
+                            )}
+                            <div style={{ marginTop: "0.55rem" }}>
+                              <Link
+                                href={`/gap-analysis/${d.gapId}?from=/home`}
+                                className="btn btn-primary"
+                                style={{ minHeight: "30px", fontSize: "0.8rem", padding: "0 0.75rem" }}
+                              >
+                                {actionLabel}
+                              </Link>
+                            </div>
+                          </div>
+                        );
+                      })}
 
-                      return (
+                      {execVerifs.slice(0, 5).map((p) => (
                         <div
-                          key={`doc-${d.gapId}`}
+                          key={`exec-${p.actionPlanId}`}
                           style={{
                             padding: "0.75rem",
-                            border: `1px solid ${isReturned ? "var(--err-border)" : "var(--border)"}`,
+                            border: "1px solid var(--border)",
                             borderRadius: "8px",
-                            background: isReturned ? "var(--err-bg)" : "var(--surface)",
+                            background: "var(--surface)",
                           }}
                         >
                           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
-                            <span className={`badge ${badgeClass}`}>{badgeText}</span>
+                            <span className="badge badge-warn">
+                              {p.executionStatus === "PENDING_VERIFICATION"
+                                ? "Execution Verification (Stage 2)"
+                                : "Due Date Change Request"}
+                            </span>
                             <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>
-                              {d.siteCode} • {d.categoryCode}
+                              {p.siteCode} • {p.deptCode}
                             </span>
                           </div>
-                          <div style={{ fontWeight: 700, marginTop: "0.35rem" }}>{d.gapNo}</div>
-                          <div style={{ fontSize: "0.84rem", color: "var(--muted)" }}>
-                            {d.legalNumber} — {d.regulationTitle}
+                          <div style={{ fontWeight: 700, marginTop: "0.35rem" }}>
+                            {p.gapNo} — Clause {p.clauseNo}
                           </div>
-                          {(isReturned || isActionPlan) && d.returnNotes && (
-                            <div
-                              style={{
-                                marginTop: "0.4rem",
-                                padding: "0.45rem 0.6rem",
-                                borderRadius: "6px",
-                                background: "#fcf6e4",
-                                color: "#7d5a00",
-                                fontSize: "0.8rem",
-                              }}
-                            >
-                              <strong>Revision Notes{d.returnedByName ? ` (${d.returnedByName})` : ""}:</strong>{" "}
-                              {d.returnNotes}
+                          <div style={{ fontSize: "0.84rem", color: "var(--muted)" }}>
+                            PIC: <strong>{p.picName}</strong> • {p.planText}
+                          </div>
+                          {p.closeDate && (
+                            <div style={{ fontSize: "0.78rem", color: "var(--muted)", marginTop: "0.2rem" }}>
+                              Close Date: {new Date(p.closeDate).toLocaleDateString()}
+                              {p.leadTimeDays !== null ? ` (Lead time: ${p.leadTimeDays} day)` : ""}
                             </div>
                           )}
                           <div style={{ marginTop: "0.55rem" }}>
                             <Link
-                              href={`/gap-analysis/${d.gapId}?from=/home`}
+                              href={`/execution?openPlanId=${p.actionPlanId}&action=${p.executionStatus === "PENDING_VERIFICATION" ? "verify" : "verify_due"
+                                }`}
                               className="btn btn-primary"
                               style={{ minHeight: "30px", fontSize: "0.8rem", padding: "0 0.75rem" }}
                             >
-                              {actionLabel}
+                              {p.executionStatus === "PENDING_VERIFICATION"
+                                ? "Verify Action Plan"
+                                : "Verify Due Date"}
                             </Link>
                           </div>
                         </div>
-                      );
-                    })}
-
-                    {execVerifs.slice(0, 5).map((p) => (
-                      <div
-                        key={`exec-${p.actionPlanId}`}
-                        style={{
-                          padding: "0.75rem",
-                          border: "1px solid var(--border)",
-                          borderRadius: "8px",
-                          background: "var(--surface)",
-                        }}
-                      >
-                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
-                          <span className="badge badge-warn">
-                            {p.executionStatus === "PENDING_VERIFICATION"
-                              ? "Execution Verification (Stage 2)"
-                              : "Due Date Change Request"}
-                          </span>
-                          <span style={{ fontSize: "0.8rem", color: "var(--muted)" }}>
-                            {p.siteCode} • {p.deptCode}
-                          </span>
-                        </div>
-                        <div style={{ fontWeight: 700, marginTop: "0.35rem" }}>
-                          {p.gapNo} — Clause {p.clauseNo}
-                        </div>
-                        <div style={{ fontSize: "0.84rem", color: "var(--muted)" }}>
-                          PIC: <strong>{p.picName}</strong> • {p.planText}
-                        </div>
-                        {p.closeDate && (
-                          <div style={{ fontSize: "0.78rem", color: "var(--muted)", marginTop: "0.2rem" }}>
-                            Close Date: {new Date(p.closeDate).toLocaleDateString()}
-                            {p.leadTimeDays !== null ? ` (Lead time: ${p.leadTimeDays} hari)` : ""}
-                          </div>
-                        )}
-                        <div style={{ marginTop: "0.55rem" }}>
-                          <Link
-                            href="/execution"
-                            className="btn btn-primary"
-                            style={{ minHeight: "30px", fontSize: "0.8rem", padding: "0 0.75rem" }}
-                          >
-                            {p.executionStatus === "PENDING_VERIFICATION"
-                              ? "Verify Action Plan"
-                              : "Verify Due Date"}
-                          </Link>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                );
-              })()}
-            </section>
-          )}
+                      ))}
+                    </div>
+                  );
+                })()}
+              </section>
+            )}
 
           {(data?.userPendingApprovals?.length || 0) > 0 ||
-          (me.user.role !== "CO_GAP_STAFF" && me.user.role !== "CO_GAP_SUPERVISOR" && me.user.role !== "PIC_AREA") ? (
+            (me.user.role !== "CO_GAP_STAFF" && me.user.role !== "CO_GAP_SUPERVISOR" && me.user.role !== "PIC_AREA") ? (
             <section className="card">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.75rem" }}>
                 <h2>My Pending Approvals</h2>
@@ -494,24 +495,23 @@ export default function HomePage() {
                       </div>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
                         <span
-                          className={`badge ${
-                            p.executionStatus === "VERIFIED"
+                          className={`badge ${p.executionStatus === "VERIFIED"
                               ? "badge-ok"
                               : p.executionStatus === "PENDING_VERIFICATION"
-                              ? "badge-warn"
-                              : "badge-info"
-                          }`}
+                                ? "badge-warn"
+                                : "badge-info"
+                            }`}
                         >
                           {p.executionStatus === "VERIFIED"
                             ? "Verified (Stage 2)"
                             : p.executionStatus === "PENDING_VERIFICATION"
-                            ? "Completed – Submit for Verification"
-                            : "In Progress"}
+                              ? "Completed – Submit for Verification"
+                              : "In Progress"}
                         </span>
                         <Link
-                          href="/execution"
-                          className="btn btn-ghost"
-                          style={{ minHeight: "28px", fontSize: "0.78rem", padding: "0 0.6rem" }}
+                          href={`/execution?openPlanId=${p.actionPlanId}&action=update`}
+                          className="btn btn-primary"
+                          style={{ minHeight: "28px", fontSize: "0.78rem", padding: "0 0.65rem" }}
                         >
                           Open Execution
                         </Link>

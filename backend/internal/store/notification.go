@@ -62,7 +62,7 @@ func notifySupervisorsForSiteTx(ctx context.Context, tx pgx.Tx, siteID int, even
 // notifyAllStakeholdersClosedTx sends notifications to all parties involved in the gap document when CLOSED
 func notifyAllStakeholdersClosedTx(ctx context.Context, tx pgx.Tx, gapID int, gapNo string, siteID int) error {
 	subject := fmt.Sprintf("[%s] Gap Closed (100%% Compliant)", gapNo)
-	body := fmt.Sprintf("Dokumen Gap Analysis %s telah resmi berstatus CLOSED setelah seluruh pemenuhan klausul dan persetujuan selesai.", gapNo)
+	body := fmt.Sprintf("Gap Analysis document %s has officially reached CLOSED status after all clause fulfillments and approvals were completed.", gapNo)
 
 	userIDs := make(map[int]bool)
 

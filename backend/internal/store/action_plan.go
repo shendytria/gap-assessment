@@ -369,7 +369,7 @@ type UpdateActionPlanReq struct {
 
 func verifyPICPlanAccessTx(ctx context.Context, tx pgx.Tx, actor *User, planID int64) (gapID int, gapNo string, siteID int, createDate time.Time, wfStatus string, stage1Approved bool, execStatus string, dueDate *time.Time, err error) {
 	if actor == nil || actor.RoleCode != "PIC_AREA" {
-		err = httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Hanya PIC Area yang dapat mengubah progres Action Plan.")
+		err = httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Only the Area PIC can change the progress of an Action Plan.")
 		return
 	}
 	var gapAnalysisID int64
@@ -386,26 +386,26 @@ func verifyPICPlanAccessTx(ctx context.Context, tx pgx.Tx, actor *User, planID i
 		&gapAnalysisID, &gapID, &gapNo, &siteID, &createDate, &wfStatus, &stage1Approved, &execStatus, &dueDate, &picUserID)
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			err = httpx.NewError(http.StatusNotFound, "NOT_FOUND", "Action plan tidak ditemukan.")
+			err = httpx.NewError(http.StatusNotFound, "NOT_FOUND", "Action plan not found.")
 		}
 		return
 	}
 
 	if wfStatus != "EXECUTION" || !stage1Approved {
 		err = httpx.NewError(http.StatusConflict, "WORKFLOW_LOCKED",
-			"Action plan hanya dapat diupdate jika dokumen sudah Approved Stage 1 (tahap Execution).")
+			"Action plans can only be updated once the document is Approved Stage 1 (Execution stage).")
 		return
 	}
 
 	if actor.SiteID == nil || *actor.SiteID != siteID || actor.DepartmentID == nil {
 		err = httpx.NewError(http.StatusForbidden, "FORBIDDEN",
-			"PIC hanya dapat mengupdate klausul departemen dan site-nya sendiri.")
+			"PIC Area can only update clauses belonging to their own department and site.")
 		return
 	}
 
 	if picUserID != nil && *picUserID != actor.ID {
 		err = httpx.NewError(http.StatusForbidden, "FORBIDDEN",
-			"Hanya PIC Area yang ditugaskan (assigned) pada Action Plan ini yang berhak mengupdate progress.")
+			"Only the PIC Area assigned to this Action Plan is authorized to update its progress.")
 		return
 	}
 
@@ -423,7 +423,7 @@ func verifyPICPlanAccessTx(ctx context.Context, tx pgx.Tx, actor *User, planID i
 	}
 	if !deptMatch {
 		err = httpx.NewError(http.StatusForbidden, "FORBIDDEN",
-			"PIC hanya dapat mengupdate klausul milik departemennya sendiri.")
+			"PIC Area can only update clauses belonging to their own department.")
 		return
 	}
 	return
@@ -437,7 +437,7 @@ func (s *Store) UpdateActionPlan(ctx context.Context, actor *User, planID int64,
 		statusNorm = "COMPLETED"
 	default:
 		return httpx.NewError(http.StatusBadRequest, "INVALID_STATUS",
-			"Status progres wajib dipilih: 'In Progress' atau 'Completed – Submit for Verification'.")
+			"Progress status is required: 'In Progress' or 'Completed – Submit for Verification'.")
 	}
 
 	return s.WithTx(ctx, actor.ID, func(tx pgx.Tx) error {
@@ -447,7 +447,7 @@ func (s *Store) UpdateActionPlan(ctx context.Context, actor *User, planID int64,
 		}
 		if execStatus == "PENDING_VERIFICATION" || execStatus == "VERIFIED" {
 			return httpx.NewError(http.StatusConflict, "WORKFLOW_LOCKED",
-				"Action plan sudah disubmit untuk verifikasi Supervisor atau sudah terverifikasi.")
+				"This action plan has already been submitted for Supervisor verification or is already verified.")
 		}
 
 		// Save optional text evidence
@@ -483,7 +483,7 @@ func (s *Store) UpdateActionPlan(ctx context.Context, actor *User, planID int64,
 			}
 			if evCount == 0 {
 				return httpx.NewError(http.StatusBadRequest, "EVIDENCE_REQUIRED",
-					"Evidence (teks atau upload file PDF/gambar) wajib diisi saat memilih Completed – Submit for Verification.")
+					"Evidence (text or an uploaded PDF/image file) must be provided when selecting Completed – Submit for Verification.")
 			}
 
 			if _, err := tx.Exec(ctx, `
@@ -507,8 +507,8 @@ func (s *Store) UpdateActionPlan(ctx context.Context, actor *User, planID int64,
 				WHERE ap.action_plan_id = $1`, planID).Scan(&clauseNo)
 
 			if err := notifySupervisorsForSiteTx(ctx, tx, siteID, "ACTION_PLAN_COMPLETED", &gapID, &planID,
-				fmt.Sprintf("[%s] Action Plan Klausul %s Selesai — Perlu Verifikasi", gapNo, clauseNo),
-				fmt.Sprintf("PIC %s (%s) menandai Action Plan klausul %s pada dokumen %s sebagai Completed dan menunggu verifikasi Supervisor untuk masuk ke Stage 2.",
+				fmt.Sprintf("[%s] Action Plan Clause %s Completed — Requires Verification", gapNo, clauseNo),
+				fmt.Sprintf("PIC %s (%s) marking the Action Plan clause %s on document %s as Completed, and awaiting Supervisor verification to proceed to Stage 2.",
 					actor.FullName, actor.DepartmentCode, clauseNo, gapNo)); err != nil {
 				return err
 			}
@@ -531,21 +531,27 @@ func (s *Store) UpdateActionPlan(ctx context.Context, actor *User, planID int64,
 
 type VerifyActionPlanResult struct {
 	EnteredStage2 bool   `json:"enteredStage2"`
+	ReturnedToPIC bool   `json:"returnedToPic"`
 	GapNo         string `json:"gapNo"`
 }
 
 func (s *Store) VerifyActionPlanSupervisor(ctx context.Context, actor *User, planID int64, approve bool, clauseStatus string, notes string) (*VerifyActionPlanResult, error) {
 	if actor == nil || actor.RoleCode != "CO_GAP_SUPERVISOR" {
-		return nil, httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Hanya Co Gap Supervisor yang dapat memverifikasi penyelesaian Action Plan dan menentukan status klausul.")
-	}
-	if !approve {
-		return nil, httpx.NewError(http.StatusBadRequest, "RETURN_NOT_ALLOWED", "Tahap verifikasi eksekusi oleh Supervisor tidak dapat melakukan penolakan/return. Penolakan revisi hanya dapat dilakukan pada tahap Approval Stage 2.")
+		return nil, httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Only the Co-Gap Supervisor can verify the completion of an Action Plan and determine the status of a clause.")
 	}
 	trimmedNotes := strings.TrimSpace(notes)
 	switch clauseStatus {
 	case "100", "50", "0", "NA":
 	default:
-		return nil, httpx.NewError(http.StatusBadRequest, "INVALID_CLAUSE_STATUS", "Supervisor wajib menentukan status klausul: 100, 50, 0, atau NA.")
+		return nil, httpx.NewError(http.StatusBadRequest, "INVALID_CLAUSE_STATUS", "The supervisor is required to determine the status of the clause: 100, 50, 0, or NA.")
+	}
+
+	// Hanya klausul 100% (Comply) atau NA yang dapat diverifikasi & lanjut ke Approval Stage 2 / CLOSED.
+	// Jika status 50% atau 0% (atau approve == false), tugas dikembalikan ke PIC Area (IN_PROGRESS) dengan catatan wajib.
+	shouldReturn := !approve || clauseStatus == "50" || clauseStatus == "0"
+	if shouldReturn && trimmedNotes == "" {
+		return nil, httpx.NewError(http.StatusBadRequest, "NOTES_REQUIRED",
+			"Verification notes must be provided when a clause status is at 50% or 0%, as the task will be returned to the Area PIC.")
 	}
 
 	var res VerifyActionPlanResult
@@ -572,7 +578,7 @@ func (s *Store) VerifyActionPlanSupervisor(ctx context.Context, actor *User, pla
 			&wfStatus, &stage1Approved, &execStatus, &picUserID, &clauseNo)
 		if err != nil {
 			if err == pgx.ErrNoRows {
-				return httpx.NewError(http.StatusNotFound, "NOT_FOUND", "Action plan tidak ditemukan.")
+				return httpx.NewError(http.StatusNotFound, "NOT_FOUND", "Action plan not found.")
 			}
 			return err
 		}
@@ -580,31 +586,44 @@ func (s *Store) VerifyActionPlanSupervisor(ctx context.Context, actor *User, pla
 
 		if wfStatus != "EXECUTION" || !stage1Approved || execStatus != "PENDING_VERIFICATION" {
 			return httpx.NewError(http.StatusConflict, "INVALID_STATE",
-				"Action plan ini tidak berada pada status menunggu verifikasi Supervisor.")
+				"This action plan is not in a status of awaiting supervisor verification.")
 		}
 
-		if !approve {
+		if shouldReturn {
+			returnStatus := clauseStatus
+			if returnStatus != "50" && returnStatus != "0" {
+				returnStatus = "50"
+			}
+			returnPct := 50
+			if returnStatus == "0" {
+				returnPct = 0
+			}
 			if _, err := tx.Exec(ctx, `
 				UPDATE action_plan
 				SET execution_status = 'IN_PROGRESS',
-				    progress_pct = 50,
+				    progress_pct = $2,
 				    close_date = NULL,
 				    verified_by = NULL,
 				    verified_at = NULL
-				WHERE action_plan_id = $1`, planID); err != nil {
+				WHERE action_plan_id = $1`, planID, returnPct); err != nil {
 				return err
 			}
 			if _, err := tx.Exec(ctx, `
 				UPDATE gap_analysis
-				SET verification_notes = NULLIF($2,''), verified_by = $3, verified_at = now()
-				WHERE gap_analysis_id = $1`, gapAnalysisID, trimmedNotes, actor.ID); err != nil {
+				SET is_applicable = TRUE,
+				    status = $2::gap_status,
+				    verification_notes = NULLIF($3,''),
+				    verified_by = $4,
+				    verified_at = now()
+				WHERE gap_analysis_id = $1`, gapAnalysisID, returnStatus, trimmedNotes, actor.ID); err != nil {
 				return err
 			}
 			if picUserID != nil {
 				_ = insertNotificationTx(ctx, tx, "ACTION_PLAN_RETURNED", *picUserID, &gapID, &planID,
-					fmt.Sprintf("[%s] Action Plan Klausul %s Dikembalikan Supervisor", gapNo, clauseNo),
-					fmt.Sprintf("Supervisor mengembalikan Action Plan klausul %s untuk diperbaiki: %s", clauseNo, trimmedNotes))
+					fmt.Sprintf("[%s] Action Plan Clause %s Returned by Supervisor (%s%%)", gapNo, clauseNo, returnStatus),
+					fmt.Sprintf("The supervisor sets the clause status %s still %s%% and returns the Action Plan to be completed until 100%%: %s", clauseNo, returnStatus, trimmedNotes))
 			}
+			res.ReturnedToPIC = true
 			return nil
 		}
 
@@ -632,13 +651,23 @@ func (s *Store) VerifyActionPlanSupervisor(ctx context.Context, actor *User, pla
 			return err
 		}
 
-		// Check if all action plans under this gap document are now verified
+		// Pastikan seluruh action plan sudah VERIFIED DAN tidak ada lagi klausul applicable di bawah 100%
 		var remaining int
 		if err := tx.QueryRow(ctx, `
-			SELECT COUNT(*)::int
-			FROM action_plan ap
-			JOIN gap_analysis ga ON ga.gap_analysis_id = ap.gap_analysis_id
-			WHERE ga.gap_id = $1 AND COALESCE(ap.execution_status, 'IN_PROGRESS') <> 'VERIFIED'`, gapID).Scan(&remaining); err != nil {
+			SELECT (
+				(SELECT COUNT(*)::int
+				 FROM action_plan ap
+				 JOIN gap_analysis ga ON ga.gap_analysis_id = ap.gap_analysis_id
+				 WHERE ga.gap_id = $1 AND COALESCE(ap.execution_status, 'IN_PROGRESS') <> 'VERIFIED')
+				+
+				(SELECT COUNT(*)::int
+				 FROM gap_analysis ga
+				 JOIN regulation_clause rc ON rc.clause_id = ga.clause_id
+				 WHERE ga.gap_id = $1
+				   AND NOT rc.is_info
+				   AND ga.is_applicable = TRUE
+				   AND COALESCE(ga.status::text, '0') NOT IN ('100', 'NA'))
+			)`, gapID).Scan(&remaining); err != nil {
 			return err
 		}
 
@@ -666,7 +695,7 @@ func (s *Store) VerifyActionPlanSupervisor(ctx context.Context, actor *User, pla
 func (s *Store) RequestDueDateChange(ctx context.Context, actor *User, planID int64, newDueDate time.Time, reason string) error {
 	trimmedReason := strings.TrimSpace(reason)
 	if trimmedReason == "" {
-		return httpx.NewError(http.StatusBadRequest, "REASON_REQUIRED", "Alasan perubahan due date wajib diisi.")
+		return httpx.NewError(http.StatusBadRequest, "REASON_REQUIRED", "The reason for the due date change must be provided.")
 	}
 
 	return s.WithTx(ctx, actor.ID, func(tx pgx.Tx) error {
@@ -675,23 +704,23 @@ func (s *Store) RequestDueDateChange(ctx context.Context, actor *User, planID in
 			return err
 		}
 		if execStatus == "VERIFIED" {
-			return httpx.NewError(http.StatusConflict, "WORKFLOW_LOCKED", "Action plan sudah diverifikasi; due date tidak dapat diubah.")
+			return httpx.NewError(http.StatusConflict, "WORKFLOW_LOCKED", "Action plan has already been verified; due date cannot be changed.")
 		}
 		if curDueDate == nil {
-			return httpx.NewError(http.StatusBadRequest, "NO_DUE_DATE", "Due date awal belum ditetapkan.")
+			return httpx.NewError(http.StatusBadRequest, "NO_DUE_DATE", "Initial due date has not been set.")
 		}
 		if newDueDate.Before(createDate) {
-			return httpx.NewError(http.StatusBadRequest, "INVALID_DATE", "Due date baru tidak boleh lebih awal dari tanggal pembuatan action plan.")
+			return httpx.NewError(http.StatusBadRequest, "INVALID_DATE", "New due date cannot be earlier than the action plan creation date.")
 		}
 		if newDueDate.Format("2006-01-02") == curDueDate.Format("2006-01-02") {
-			return httpx.NewError(http.StatusBadRequest, "SAME_DATE", "Due date baru sama dengan due date saat ini.")
+			return httpx.NewError(http.StatusBadRequest, "SAME_DATE", "New due date is the same as the current due date.")
 		}
 
 		var hasPending bool
 		_ = tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM action_plan_due_change WHERE action_plan_id = $1 AND status = 'REQUESTED')`, planID).Scan(&hasPending)
 		if hasPending {
 			return httpx.NewError(http.StatusConflict, "PENDING_REQUEST_EXISTS",
-				"Sudah ada pengajuan perubahan due date yang menunggu verifikasi Supervisor.")
+				"There is already a pending due date change request awaiting Supervisor verification.")
 		}
 
 		if _, err := tx.Exec(ctx, `
@@ -702,19 +731,19 @@ func (s *Store) RequestDueDateChange(ctx context.Context, actor *User, planID in
 		}
 
 		return notifySupervisorsForSiteTx(ctx, tx, siteID, "DUE_CHANGE_REQUESTED", &gapID, &planID,
-			fmt.Sprintf("[%s] Pengajuan Perubahan Due Date", gapNo),
-			fmt.Sprintf("PIC %s mengajukan perubahan due date dari %s menjadi %s dengan alasan: %s",
+			fmt.Sprintf("[%s] Due Date Change Request", gapNo),
+			fmt.Sprintf("PIC %s requested a due date change from %s to %s. Reason: %s",
 				actor.FullName, curDueDate.Format("2006-01-02"), newDueDate.Format("2006-01-02"), trimmedReason))
 	})
 }
 
 func (s *Store) VerifyDueDateChange(ctx context.Context, actor *User, dueChangeID int64, approve bool, notes string) error {
 	if actor == nil || actor.RoleCode != "CO_GAP_SUPERVISOR" {
-		return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Hanya Co Gap Supervisor yang dapat memverifikasi perubahan due date.")
+		return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Only Co Gap Supervisor can verify due date change requests.")
 	}
 	trimmedNotes := strings.TrimSpace(notes)
 	if !approve && trimmedNotes == "" {
-		return httpx.NewError(http.StatusBadRequest, "NOTES_REQUIRED", "Catatan alasan penolakan wajib diisi jika menolak perubahan due date.")
+		return httpx.NewError(http.StatusBadRequest, "NOTES_REQUIRED", "Rejection reason notes are required when rejecting a due date change request.")
 	}
 
 	return s.WithTx(ctx, actor.ID, func(tx pgx.Tx) error {
@@ -732,7 +761,7 @@ func (s *Store) VerifyDueDateChange(ctx context.Context, actor *User, dueChangeI
 			FOR UPDATE OF dc`, dueChangeID).Scan(&planID, &newDueDate, &reqUserID, &gapID, &gapNo)
 		if err != nil {
 			if err == pgx.ErrNoRows {
-				return httpx.NewError(http.StatusNotFound, "NOT_FOUND", "Pengajuan perubahan due date tidak ditemukan atau sudah diproses.")
+				return httpx.NewError(http.StatusNotFound, "NOT_FOUND", "Due date change request not found or already processed.")
 			}
 			return err
 		}
@@ -756,17 +785,17 @@ func (s *Store) VerifyDueDateChange(ctx context.Context, actor *User, dueChangeI
 			return err
 		}
 
-		decisionLabel := "Ditolak"
+		decisionLabel := "Rejected"
 		if approve {
-			decisionLabel = "Disetujui"
+			decisionLabel = "Approved"
 		}
 		return insertNotificationTx(ctx, tx, "DUE_CHANGE_VERIFIED", reqUserID, &gapID, &planID,
-			fmt.Sprintf("[%s] Perubahan Due Date %s", gapNo, decisionLabel),
-			fmt.Sprintf("Pengajuan perubahan due date menjadi %s %s oleh Supervisor.%s",
+			fmt.Sprintf("[%s] Due Date Change %s", gapNo, decisionLabel),
+			fmt.Sprintf("Your due date change request to %s has been %s by the Supervisor.%s",
 				newDueDate.Format("2006-01-02"), strings.ToLower(decisionLabel),
 				func() string {
 					if trimmedNotes != "" {
-						return " Catatan: " + trimmedNotes
+						return " Notes: " + trimmedNotes
 					}
 					return ""
 				}()))
@@ -784,7 +813,7 @@ func (s *Store) GetEvidenceFile(ctx context.Context, evidenceID int64) (*Evidenc
 		&ev.FileName, &ev.FilePath, &ev.MimeType, &ev.FileSize)
 	if err != nil {
 		if err == pgx.ErrNoRows {
-			return nil, httpx.NewError(http.StatusNotFound, "NOT_FOUND", "Evidence tidak ditemukan.")
+			return nil, httpx.NewError(http.StatusNotFound, "NOT_FOUND", "Evidence not found.")
 		}
 		return nil, err
 	}

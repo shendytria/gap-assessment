@@ -420,7 +420,7 @@ func (h *Handler) handleParseRegulationPDF(w http.ResponseWriter, r *http.Reques
 			"filePath":  destPath,
 			"sha256":    shaHex,
 			"filename":  header.Filename,
-			"message":   "File PDF tidak memiliki lapisan teks yang dapat dibaca (kemungkinan scan/gambar atau terproteksi). Silakan isi klausul secara manual.",
+			"message":   "This PDF file does not contain a readable text layer (it may be scanned/image-based or protected). Please enter the clauses manually.",
 			"clauses":   []pdfparser.ParsedClause{},
 		})
 		return
@@ -713,7 +713,7 @@ func parseEvidenceUpload(w http.ResponseWriter, r *http.Request, planID int64) (
 	if strings.HasPrefix(ct, "multipart/form-data") {
 		r.Body = http.MaxBytesReader(w, r.Body, maxEvidenceFileBytes+(2<<20))
 		if err := r.ParseMultipartForm(maxEvidenceFileBytes); err != nil {
-			return req, "", httpx.NewError(http.StatusBadRequest, "FILE_TOO_LARGE", "Ukuran total unggahan melebihi batas maksimal 5 MB.")
+			return req, "", httpx.NewError(http.StatusBadRequest, "FILE_TOO_LARGE", "Total upload size exceeds the maximum limit of 5 MB.")
 		}
 		req.ProgressStatus = r.FormValue("progressStatus")
 		req.Notes = r.FormValue("notes")
@@ -721,20 +721,20 @@ func parseEvidenceUpload(w http.ResponseWriter, r *http.Request, planID int64) (
 
 		file, header, err := r.FormFile("evidenceFile")
 		if err != nil && err != http.ErrMissingFile {
-			return req, "", httpx.NewError(http.StatusBadRequest, "BAD_REQUEST", "Gagal membaca file evidence.")
+			return req, "", httpx.NewError(http.StatusBadRequest, "BAD_REQUEST", "Failed to read evidence file.")
 		}
 		if err == nil {
 			defer file.Close()
 			if header.Size > maxEvidenceFileBytes {
-				return req, "", httpx.NewError(http.StatusBadRequest, "FILE_TOO_LARGE", "Ukuran file evidence maksimal adalah 5 MB.")
+				return req, "", httpx.NewError(http.StatusBadRequest, "FILE_TOO_LARGE", "Evidence file size must not exceed 5 MB.")
 			}
 			limited := io.LimitReader(file, maxEvidenceFileBytes+1)
 			fileBytes, readErr := io.ReadAll(limited)
 			if readErr != nil {
-				return req, "", httpx.NewError(http.StatusInternalServerError, "INTERNAL_ERROR", "Gagal membaca isi file evidence.")
+				return req, "", httpx.NewError(http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to read evidence file contents.")
 			}
 			if int64(len(fileBytes)) > maxEvidenceFileBytes {
-				return req, "", httpx.NewError(http.StatusBadRequest, "FILE_TOO_LARGE", "Ukuran file evidence maksimal adalah 5 MB.")
+				return req, "", httpx.NewError(http.StatusBadRequest, "FILE_TOO_LARGE", "Evidence file size must not exceed 5 MB.")
 			}
 
 			ext := strings.ToLower(filepath.Ext(header.Filename))
@@ -747,19 +747,19 @@ func parseEvidenceUpload(w http.ResponseWriter, r *http.Request, planID int64) (
 				"image/webp":      true,
 			}
 			if !allowedExt[ext] || !allowedMime[detected] {
-				return req, "", httpx.NewError(http.StatusBadRequest, "INVALID_FILE_TYPE", "File evidence harus berupa PDF atau gambar (PNG, JPG, JPEG, WEBP).")
+				return req, "", httpx.NewError(http.StatusBadRequest, "INVALID_FILE_TYPE", "Evidence file must be a PDF or image (PNG, JPG, JPEG, WEBP).")
 			}
 
 			sha := sha256.Sum256(fileBytes)
 			shaHex := hex.EncodeToString(sha[:])
 			uploadDir := filepath.Join("uploads", "evidences", strconv.FormatInt(planID, 10))
 			if err := os.MkdirAll(uploadDir, 0755); err != nil {
-				return req, "", httpx.NewError(http.StatusInternalServerError, "INTERNAL_ERROR", "Gagal menyiapkan direktori penyimpanan evidence.")
+				return req, "", httpx.NewError(http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to prepare evidence storage directory.")
 			}
 			safeName := filepath.Base(header.Filename)
 			destPath := filepath.Join(uploadDir, fmt.Sprintf("%s_%s", shaHex[:12], safeName))
 			if err := os.WriteFile(destPath, fileBytes, 0644); err != nil {
-				return req, "", httpx.NewError(http.StatusInternalServerError, "INTERNAL_ERROR", "Gagal menyimpan file evidence.")
+				return req, "", httpx.NewError(http.StatusInternalServerError, "INTERNAL_ERROR", "Failed to save evidence file.")
 			}
 
 			req.UploadedFile = &store.UploadedEvidenceFile{
@@ -843,7 +843,7 @@ func (h *Handler) handleRequestDueDateChange(w http.ResponseWriter, r *http.Requ
 	}
 	parsedDate, err := time.Parse("2006-01-02", strings.TrimSpace(req.NewDueDate))
 	if err != nil {
-		httpx.Fail(w, httpx.NewError(http.StatusBadRequest, "INVALID_DATE", "Format due date baru harus YYYY-MM-DD."))
+		httpx.Fail(w, httpx.NewError(http.StatusBadRequest, "INVALID_DATE", "New due date must be in YYYY-MM-DD format."))
 		return
 	}
 	if err := h.db.RequestDueDateChange(r.Context(), u, planID, parsedDate, req.Reason); err != nil {
@@ -887,7 +887,7 @@ func (h *Handler) handleDownloadEvidenceFile(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if ev.EvidenceType != "FILE" || ev.FilePath == "" {
-		httpx.Fail(w, httpx.NewError(http.StatusNotFound, "NOT_FOUND", "Evidence bukan berupa file."))
+		httpx.Fail(w, httpx.NewError(http.StatusNotFound, "NOT_FOUND", "Evidence is not a file."))
 		return
 	}
 	safePath, err := resolveConfinedFile("uploads/evidences", ev.FilePath)

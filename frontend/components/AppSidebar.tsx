@@ -117,10 +117,13 @@ export default function AppSidebar({ minimal = false }: { minimal?: boolean }) {
           <img
             src="/logo-kch.png"
             alt="Kalbe Consumer Health"
-            style={{ height: "42px", width: "auto", objectFit: "contain" }}
+            className="sidebar-logo-img"
           />
+          <div className="sidebar-brand-copy">
+            <div className="sidebar-brand-title">Gap Assessment</div>
+            <div className="sidebar-brand-sub">Regulatory Compliance</div>
+          </div>
         </Link>
-        <div className="sidebar-brand-title">Gap Assessment Online</div>
       </div>
 
       {/* Nav Items */}
@@ -172,7 +175,7 @@ export default function AppSidebar({ minimal = false }: { minimal?: boolean }) {
 
       {/* Minimal clean footer */}
       <div className="sidebar-footer-minimal">
-        <span className="muted" style={{ fontSize: "0.72rem" }}>
+        <span className="sidebar-version">
           v1.0 • Gap Assessment Online
         </span>
       </div>

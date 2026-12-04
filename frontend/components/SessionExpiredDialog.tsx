@@ -24,39 +24,25 @@ export default function SessionExpiredDialog({ minutes }: { minutes: number }) {
         <img
           src="/logo-kch.png"
           alt="Kalbe Consumer Health"
-          style={{ height: "46px", width: "auto", margin: "0 auto 1.25rem", display: "block" }}
+          className="auth-logo"
         />
 
-        <h2 id="se-title" style={{ fontSize: "1.35rem", fontWeight: 700, margin: "0 0 0.5rem", color: "var(--text)" }}>
+        <div className="session-expired-badge">
+          <span className="session-expired-badge-dot" />
+          <span>Session Timeout</span>
+        </div>
+
+        <h2 id="se-title" className="auth-title">
           Session Expired
         </h2>
 
-        <p
-          id="se-desc"
-          style={{
-            fontSize: "0.875rem",
-            color: "var(--muted)",
-            lineHeight: 1.55,
-            margin: "0 0 1.5rem",
-          }}
-        >
+        <p id="se-desc" className="session-expired-desc">
           You were signed out after <strong>{minutes} minutes</strong> of inactivity to protect your account. Please log in again to continue.
         </p>
 
         <button
           ref={btn}
-          className="btn btn-primary btn-block"
-          style={{
-            height: "42px",
-            fontSize: "0.925rem",
-            fontWeight: 600,
-            display: "inline-flex",
-            alignItems: "center",
-            justifyContent: "center",
-            gap: "0.5rem",
-            borderRadius: "8px",
-            boxShadow: "0 4px 14px rgba(0, 104, 55, 0.25)",
-          }}
+          className="btn btn-primary btn-block auth-submit"
           onClick={() => router.replace("/login?reason=expired")}
         >
           <span>Log in again</span>
@@ -76,31 +62,14 @@ export default function SessionExpiredDialog({ minutes }: { minutes: number }) {
           </svg>
         </button>
 
-        <div
-          style={{
-            textAlign: "center",
-            marginTop: "1.5rem",
-            paddingTop: "0.9rem",
-            borderTop: "1px solid var(--border)",
-            fontSize: "0.76rem",
-            color: "var(--muted)",
-          }}
-        >
-          Gap Assessment Online • <span style={{ fontWeight: 600, color: "var(--primary)" }}>Kalbe Consumer Health</span>
+        <div className="auth-meta">
+          <div>
+            Gap Assessment Online • <span className="auth-brand">Kalbe Consumer Health</span>
+          </div>
         </div>
       </div>
 
-      <footer
-        style={{
-          marginTop: "1.25rem",
-          textAlign: "center",
-          fontSize: "0.55rem",
-          fontWeight: 600,
-          letterSpacing: "0.03em",
-          color: "#94a3b8",
-          textTransform: "uppercase",
-        }}
-      >
+      <footer className="auth-footer">
         © 2026 GAP ASSESSMENT ONLINE. ALL RIGHTS RESERVED.
       </footer>
     </div>

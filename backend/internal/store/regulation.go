@@ -290,7 +290,7 @@ func (s *Store) CreateRegulationWithGapDocs(ctx context.Context, actorUserID int
 				listNo := fmt.Sprintf("%s-00", catCode)
 				err = tx.QueryRow(ctx, `
 					INSERT INTO master_list_doc (site_id, category_id, revision_no, list_no, issue_date, review_date, change_history, is_current, created_by)
-					VALUES ($1, $2, 0, $3, CURRENT_DATE, CURRENT_DATE + INTERVAL '1 year', 'Dokumen Baru', TRUE, $4)
+					VALUES ($1, $2, 0, $3, CURRENT_DATE, CURRENT_DATE + INTERVAL '1 year', 'New Document', TRUE, $4)
 					ON CONFLICT (site_id, list_no) DO UPDATE SET is_current = TRUE
 					RETURNING master_list_doc_id`,
 					siteID, req.CategoryID, listNo, actorUserID).Scan(&mlDocID)
@@ -313,7 +313,7 @@ func (s *Store) CreateRegulationWithGapDocs(ctx context.Context, actorUserID int
 			}
 
 			// Insert change_note (007E / 006E)
-			cpText := "Dokumen baru"
+			cpText := "New document"
 			newCnt := len(createdClauses)
 			chgCnt := 0
 			delCnt := 0
@@ -321,7 +321,7 @@ func (s *Store) CreateRegulationWithGapDocs(ctx context.Context, actorUserID int
 				if req.ChangePoints != nil && strings.TrimSpace(*req.ChangePoints) != "" {
 					cpText = strings.TrimSpace(*req.ChangePoints)
 				} else {
-					cpText = "Revisi regulasi"
+					cpText = "Regulation revision"
 				}
 				if req.NewCount != nil {
 					newCnt = *req.NewCount

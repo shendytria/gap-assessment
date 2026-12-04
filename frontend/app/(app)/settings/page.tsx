@@ -331,14 +331,14 @@ export default function SettingsPage() {
       await api(`/api/delegations/${revokeTarget.id}`, { method: "DELETE" });
       setToastMessage({
         type: "ok",
-        text: `Pendelegasian wewenang untuk ${revokeTarget.principalName} berhasil dicabut (Revoked).`,
+        text: `Delegation of authority to ${revokeTarget.principalName} successfully revoked.`,
       });
       setRevokeTarget(null);
       loadData();
     } catch (err: any) {
       setToastMessage({
         type: "err",
-        text: err?.message || "Gagal mencabut pendelegasian wewenang.",
+        text: err?.message || "Failed to revoke the delegation of authority.",
       });
     } finally {
       setSubmitting(false);
@@ -1199,15 +1199,15 @@ export default function SettingsPage() {
               </button>
             </div>
             <div style={{ padding: "0.5rem 0 1rem", fontSize: "0.9rem", color: "var(--text)" }}>
-              Apakah Anda yakin ingin mencabut (<strong>Revoke</strong>) pendelegasian wewenang approval dari{" "}
+              Are you sure you want to revoke (<strong>Revoke</strong>) delegation of approval authority from{" "}
               <strong>{revokeTarget.principalName}</strong> ke <strong>{revokeTarget.delegateName}</strong> ({revokeTarget.siteCode})?
               <div style={{ marginTop: "0.75rem", padding: "0.6rem 0.85rem", background: "#fef2f2", border: "1px solid #fee2e2", borderRadius: "6px", fontSize: "0.82rem", color: "#991b1b" }}>
-                Wewenang approval akan langsung dikembalikan ke Approver Asli dan tindakan pencabutan ini akan dicatat ke dalam Audit Trail.
+                Approval authority will be immediately returned to the original approver, and this revocation action will be recorded in the audit trail.
               </div>
             </div>
             <div className="modal-actions">
               <button type="button" className="btn btn-ghost" onClick={() => setRevokeTarget(null)} disabled={submitting}>
-                Batal
+                Cancel
               </button>
               <button
                 type="button"
@@ -1216,7 +1216,7 @@ export default function SettingsPage() {
                 disabled={submitting}
                 onClick={confirmRevoke}
               >
-                {submitting ? "Memproses..." : "Ya, Revoke Delegasi"}
+                {submitting ? "Processing..." : "Yes, Revoke Delegation"}
               </button>
             </div>
           </div>

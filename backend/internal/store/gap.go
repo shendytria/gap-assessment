@@ -740,7 +740,7 @@ func validateDraftGapBeforeSubmit(ctx context.Context, tx pgx.Tx, gapID int) err
 		LIMIT 1`, gapID).Scan(&missingEvalClause)
 	if err == nil && missingEvalClause != "" {
 		return httpx.NewError(http.StatusBadRequest, "INCOMPLETE_EVALUATION",
-			fmt.Sprintf("Klausul %s belum dilengkapi pilihan Included In Procedure dan Is Performed in Actual Practices.", missingEvalClause))
+			fmt.Sprintf("Clause %s is missing Included In Procedure and Is Performed in Actual Practices selections.", missingEvalClause))
 	}
 	if err != nil && err != pgx.ErrNoRows {
 		return err
@@ -762,7 +762,7 @@ func validateDraftGapBeforeSubmit(ctx context.Context, tx pgx.Tx, gapID int) err
 		LIMIT 1`, gapID).Scan(&missingDeptClause)
 	if err == nil && missingDeptClause != "" {
 		return httpx.NewError(http.StatusBadRequest, "MISSING_DEPT",
-			fmt.Sprintf("Klausul %s berstatus di bawah 100%%, sehingga Dept In Control wajib dipilih agar dapat diteruskan ke PIC Area.", missingDeptClause))
+			fmt.Sprintf("Clause %s is below 100%%, so Dept In Control must be selected before forwarding to PIC Area.", missingDeptClause))
 	}
 	if err != nil && err != pgx.ErrNoRows {
 		return err
@@ -801,7 +801,7 @@ func validateActionPlansBeforeAdvance(ctx context.Context, tx pgx.Tx, gapID int)
 		LIMIT 1`, gapID).Scan(&missingClause, &deptLabel)
 	if err == nil && missingClause != "" {
 		return httpx.NewError(http.StatusBadRequest, "INCOMPLETE_ACTION_PLAN",
-			fmt.Sprintf("Klausul %s (Dept: %s) belum diisi Action Plan, PIC, dan Due Date.", missingClause, deptLabel))
+			fmt.Sprintf("Clause %s (Dept: %s) is missing Action Plan, PIC, or Due Date.", missingClause, deptLabel))
 	}
 	if err != nil && err != pgx.ErrNoRows {
 		return err
@@ -901,30 +901,30 @@ func (s *Store) SaveGapAnalysisDraft(ctx context.Context, actor *User, gapID int
 		switch wfStatus {
 		case "DRAFT":
 			if actor.RoleCode != "CO_GAP_STAFF" && actor.RoleCode != "CO_GAP_SUPERVISOR" {
-				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Hanya Co Gap Staff atau Co Gap Supervisor yang dapat menyimpan draft pada tahap ini.")
+				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Only Co Gap Staff or Co Gap Supervisor can save a draft at this stage.")
 			}
 		case "SUPERVISOR_VERIFICATION":
 			if actor.RoleCode != "CO_GAP_SUPERVISOR" {
-				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Hanya Co Gap Supervisor yang dapat mengubah dokumen pada tahap verifikasi.")
+				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Only Co Gap Supervisor can edit the document during verification.")
 			}
 			mode = "FULL"
 		case "ACTION_PLAN":
 			if actor.RoleCode != "PIC_AREA" {
-				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Hanya PIC Area yang dapat mengisi Action Plan, PIC, dan Due Date pada tahap ini.")
+				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Only PIC Area can fill in Action Plan, PIC, and Due Date at this stage.")
 			}
 			if actor.SiteID == nil || *actor.SiteID != siteID || actor.DepartmentID == nil {
-				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "PIC hanya dapat mengisi Action Plan pada site dan departemennya sendiri.")
+				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "PIC can only fill in Action Plans for their own site and department.")
 			}
 			mode = "ACTION_PLAN_ONLY"
 			allowedDeptID = actor.DepartmentID
 		case "STAFF_REVIEW":
 			if actor.RoleCode != "CO_GAP_STAFF" {
-				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Hanya Co Gap Staff yang dapat menyimpan dokumen pada tahap Staff Review.")
+				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Only Co Gap Staff can save the document during Staff Review.")
 			}
 			mode = "DRAFT_GAP_ONLY"
 		default:
 			return httpx.NewError(http.StatusConflict, "WORKFLOW_LOCKED",
-				fmt.Sprintf("Dokumen berstatus %s tidak dapat disimpan sebagai draft.", wfStatus))
+				fmt.Sprintf("Document in status %s cannot be saved as a draft.", wfStatus))
 		}
 
 		return applyGapAnalysisItems(ctx, tx, gapID, items, mode, allowedDeptID)
@@ -954,7 +954,7 @@ func (s *Store) SubmitGapDocument(ctx context.Context, actor *User, gapID int) (
 		switch wfStatus {
 		case "DRAFT":
 			if actor.RoleCode != "CO_GAP_STAFF" && actor.RoleCode != "CO_GAP_SUPERVISOR" {
-				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Hanya Co Gap Staff atau Co Gap Supervisor yang dapat melakukan submit draft.")
+				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Only Co Gap Staff or Co Gap Supervisor can submit a draft.")
 			}
 			if err := validateDraftGapBeforeSubmit(ctx, tx, gapID); err != nil {
 				return err
@@ -994,8 +994,8 @@ func (s *Store) SubmitGapDocument(ctx context.Context, actor *User, gapID int) (
 					return err
 				}
 				return notifyPICForActionPlanTx(ctx, tx, gapID, gapNo, siteID,
-					fmt.Sprintf("[%s] Isi Action Plan", gapNo),
-					fmt.Sprintf("Dokumen %s memiliki klausul di bawah 100%% dan siap dilengkapi Action Plan, PIC, serta Due Date oleh departemen Anda.", gapNo))
+					fmt.Sprintf("[%s] Action Plan Required", gapNo),
+					fmt.Sprintf("Document %s has clauses below 100%% and is ready for your department to complete the Action Plan, PIC, and Due Date.", gapNo))
 			}
 
 			nextStatus = "SUPERVISOR_VERIFICATION"
@@ -1010,15 +1010,15 @@ func (s *Store) SubmitGapDocument(ctx context.Context, actor *User, gapID int) (
 				return err
 			}
 			return notifySupervisorsForSiteTx(ctx, tx, siteID, "SUPERVISOR_VERIFICATION", &gapID, nil,
-				fmt.Sprintf("[%s] Verifikasi Gap Assessment", gapNo),
-				fmt.Sprintf("Dokumen %s telah disubmit ke Co Gap Supervisor untuk diverifikasi sebelum Approval Stage 1.", gapNo))
+				fmt.Sprintf("[%s] Gap Assessment Verification", gapNo),
+				fmt.Sprintf("Document %s has been submitted to Co Gap Supervisor for verification before Approval Stage 1.", gapNo))
 
 		case "ACTION_PLAN":
 			if actor.RoleCode != "PIC_AREA" {
-				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Hanya PIC Area yang dapat melakukan submit Action Plan.")
+				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Only PIC Area can submit Action Plans.")
 			}
 			if actor.SiteID == nil || *actor.SiteID != siteID || actor.DepartmentID == nil {
-				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "PIC hanya dapat melakukan submit pada site dan departemennya sendiri.")
+				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "PIC can only submit Action Plans for their own site and department.")
 			}
 			if err := validateActionPlansBeforeAdvance(ctx, tx, gapID); err != nil {
 				return err
@@ -1035,12 +1035,12 @@ func (s *Store) SubmitGapDocument(ctx context.Context, actor *User, gapID int) (
 				return err
 			}
 			return notifyStaffForSiteTx(ctx, tx, siteID, "STAFF_REVIEW", &gapID,
-				fmt.Sprintf("[%s] Cek Kelengkapan Action Plan PIC", gapNo),
-				fmt.Sprintf("Action Plan untuk dokumen %s telah dilengkapi oleh PIC Area dan menunggu pengecekan Co Gap Staff sebelum diteruskan ke Co Gap Supervisor.", gapNo))
+				fmt.Sprintf("[%s] PIC Action Plan Completeness Check", gapNo),
+				fmt.Sprintf("Action Plans for document %s have been completed by PIC Area and are awaiting Co Gap Staff review before forwarding to Co Gap Supervisor.", gapNo))
 
 		case "STAFF_REVIEW":
 			if actor.RoleCode != "CO_GAP_STAFF" {
-				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Hanya Co Gap Staff yang dapat meneruskan dokumen ke Co Gap Supervisor.")
+				return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Only Co Gap Staff can forward the document to Co Gap Supervisor.")
 			}
 			if err := validateDraftGapBeforeSubmit(ctx, tx, gapID); err != nil {
 				return err
@@ -1060,12 +1060,12 @@ func (s *Store) SubmitGapDocument(ctx context.Context, actor *User, gapID int) (
 				return err
 			}
 			return notifySupervisorsForSiteTx(ctx, tx, siteID, "SUPERVISOR_VERIFICATION", &gapID, nil,
-				fmt.Sprintf("[%s] Verifikasi Gap Assessment", gapNo),
-				fmt.Sprintf("Dokumen %s dan Action Plan PIC telah diperiksa oleh Co Gap Staff dan siap diverifikasi ke Stage 1.", gapNo))
+				fmt.Sprintf("[%s] Gap Assessment Verification", gapNo),
+				fmt.Sprintf("Document %s and its PIC Action Plans have been checked by Co Gap Staff and are ready for Stage 1 verification.", gapNo))
 
 		default:
 			return httpx.NewError(http.StatusConflict, "INVALID_STATE",
-				fmt.Sprintf("Dokumen berstatus %s tidak dapat disubmit.", wfStatus))
+				fmt.Sprintf("Document in status %s cannot be submitted.", wfStatus))
 		}
 	})
 	return nextStatus, err
@@ -1073,11 +1073,11 @@ func (s *Store) SubmitGapDocument(ctx context.Context, actor *User, gapID int) (
 
 func (s *Store) ReturnGapToPicByStaff(ctx context.Context, actor *User, gapID int, returnNotes string) error {
 	if actor == nil || actor.RoleCode != "CO_GAP_STAFF" {
-		return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Hanya Co Gap Staff yang dapat mengembalikan Action Plan ke PIC Area.")
+		return httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Only Co Gap Staff can return Action Plans to PIC Area.")
 	}
 	trimmed := strings.TrimSpace(returnNotes)
 	if trimmed == "" {
-		return httpx.NewError(http.StatusBadRequest, "NOTES_REQUIRED", "Catatan return wajib diisi.")
+		return httpx.NewError(http.StatusBadRequest, "NOTES_REQUIRED", "Return notes are required.")
 	}
 	return s.WithTx(ctx, actor.ID, func(tx pgx.Tx) error {
 		var wfStatus, gapNo string
@@ -1095,7 +1095,7 @@ func (s *Store) ReturnGapToPicByStaff(ctx context.Context, actor *User, gapID in
 		}
 		if wfStatus != "STAFF_REVIEW" {
 			return httpx.NewError(http.StatusConflict, "INVALID_STATE",
-				fmt.Sprintf("Dokumen berstatus %s tidak dapat dikembalikan ke PIC Area.", wfStatus))
+				fmt.Sprintf("Document in status %s cannot be returned to PIC Area.", wfStatus))
 		}
 		if _, err := tx.Exec(ctx, `
 			UPDATE gap_document
@@ -1107,8 +1107,8 @@ func (s *Store) ReturnGapToPicByStaff(ctx context.Context, actor *User, gapID in
 			return err
 		}
 		return notifyPICForActionPlanTx(ctx, tx, gapID, gapNo, siteID,
-			fmt.Sprintf("[%s] Action Plan Dikembalikan oleh Co Gap Staff", gapNo),
-			fmt.Sprintf("Dokumen %s dikembalikan ke PIC Area untuk revisi Action Plan. Catatan: %s", gapNo, trimmed))
+			fmt.Sprintf("[%s] Action Plan Returned by Co Gap Staff", gapNo),
+			fmt.Sprintf("Document %s has been returned to PIC Area for Action Plan revision. Notes: %s", gapNo, trimmed))
 	})
 }
 
@@ -1120,7 +1120,7 @@ type VerifyClauseReq struct {
 
 func (s *Store) VerifyGapSupervisor(ctx context.Context, actorUserID int, actorRole string, gapID int, returnDraft bool, sendToPIC bool, returnNotes string, clauses []VerifyClauseReq, items []UpdateGapAnalysisItemReq) (string, error) {
 	if actorRole != "CO_GAP_SUPERVISOR" {
-		return "", httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Hanya Co Gap Supervisor yang dapat memverifikasi dokumen.")
+		return "", httpx.NewError(http.StatusForbidden, "FORBIDDEN", "Only Co Gap Supervisor can verify this document.")
 	}
 	var nextStatus string
 	err := s.WithTx(ctx, actorUserID, func(tx pgx.Tx) error {
@@ -1139,7 +1139,7 @@ func (s *Store) VerifyGapSupervisor(ctx context.Context, actorUserID int, actorR
 		}
 		if wfStatus != "SUPERVISOR_VERIFICATION" && wfStatus != "DRAFT" {
 			return httpx.NewError(http.StatusConflict, "INVALID_STATE",
-				fmt.Sprintf("Dokumen berstatus %s tidak berada di tahap yang dapat diverifikasi Supervisor.", wfStatus))
+				fmt.Sprintf("Document in status %s is not at a stage that can be verified by Supervisor.", wfStatus))
 		}
 
 		if len(items) > 0 {
@@ -1151,7 +1151,7 @@ func (s *Store) VerifyGapSupervisor(ctx context.Context, actorUserID int, actorR
 		if returnDraft {
 			trimmedNotes := strings.TrimSpace(returnNotes)
 			if trimmedNotes == "" {
-				return httpx.NewError(http.StatusBadRequest, "NOTES_REQUIRED", "Catatan return wajib diisi.")
+				return httpx.NewError(http.StatusBadRequest, "NOTES_REQUIRED", "Return notes are required.")
 			}
 			nextStatus = "DRAFT"
 			if _, err := tx.Exec(ctx, `
@@ -1164,8 +1164,8 @@ func (s *Store) VerifyGapSupervisor(ctx context.Context, actorUserID int, actorR
 				return err
 			}
 			return notifyStaffForSiteTx(ctx, tx, siteID, "GAP_RETURNED", &gapID,
-				fmt.Sprintf("[%s] Dikembalikan oleh Supervisor", gapNo),
-				fmt.Sprintf("Dokumen %s dikembalikan ke Draft. Catatan: %s", gapNo, trimmedNotes))
+				fmt.Sprintf("[%s] Returned by Supervisor", gapNo),
+				fmt.Sprintf("Document %s has been returned to Draft. Notes: %s", gapNo, trimmedNotes))
 		}
 
 		if err := validateDraftGapBeforeSubmit(ctx, tx, gapID); err != nil {
@@ -1186,7 +1186,7 @@ func (s *Store) VerifyGapSupervisor(ctx context.Context, actorUserID int, actorR
 				)`, gapID).Scan(&hasBelow100)
 			if !hasBelow100 {
 				return httpx.NewError(http.StatusBadRequest, "NO_ACTION_PLAN_NEEDED",
-					"Seluruh klausul sudah 100% atau N/A, tidak perlu dikirim ke PIC Area. Silakan pilih Approve Verification ke Stage 1.")
+					"All clauses are already 100% or N/A and do not need to be sent to PIC Area. Please select Approve Verification to proceed to Stage 1.")
 			}
 			var hasIncompleteAP bool
 			_ = tx.QueryRow(ctx, `
@@ -1208,7 +1208,7 @@ func (s *Store) VerifyGapSupervisor(ctx context.Context, actorUserID int, actorR
 				)`, gapID).Scan(&hasIncompleteAP)
 			trimmedNotes := strings.TrimSpace(returnNotes)
 			if !hasIncompleteAP && trimmedNotes == "" {
-				return httpx.NewError(http.StatusBadRequest, "NOTES_REQUIRED", "Catatan return ke PIC Area wajib diisi.")
+				return httpx.NewError(http.StatusBadRequest, "NOTES_REQUIRED", "Return notes to PIC Area are required.")
 			}
 			nextStatus = "ACTION_PLAN"
 			if trimmedNotes != "" {
@@ -1222,8 +1222,8 @@ func (s *Store) VerifyGapSupervisor(ctx context.Context, actorUserID int, actorR
 					return err
 				}
 				return notifyPICForActionPlanTx(ctx, tx, gapID, gapNo, siteID,
-					fmt.Sprintf("[%s] Action Plan Dikembalikan oleh Supervisor", gapNo),
-					fmt.Sprintf("Dokumen %s dikembalikan ke PIC Area oleh Co Gap Supervisor untuk revisi Action Plan. Catatan: %s", gapNo, trimmedNotes))
+					fmt.Sprintf("[%s] Action Plan Returned by Supervisor", gapNo),
+					fmt.Sprintf("Document %s has been returned to PIC Area by Co Gap Supervisor for Action Plan revision. Notes: %s", gapNo, trimmedNotes))
 			}
 			if _, err := tx.Exec(ctx, `
 				UPDATE gap_document
@@ -1235,8 +1235,8 @@ func (s *Store) VerifyGapSupervisor(ctx context.Context, actorUserID int, actorR
 				return err
 			}
 			return notifyPICForActionPlanTx(ctx, tx, gapID, gapNo, siteID,
-				fmt.Sprintf("[%s] Isi Action Plan", gapNo),
-				fmt.Sprintf("Dokumen %s memiliki klausul di bawah 100%% yang perlu dilengkapi Action Plan, PIC, dan Due Date departemen Anda.", gapNo))
+				fmt.Sprintf("[%s] Action Plan Required", gapNo),
+				fmt.Sprintf("Document %s has clauses below 100%% that require your department to complete the Action Plan, PIC, and Due Date.", gapNo))
 		}
 
 		if err := validateActionPlansBeforeAdvance(ctx, tx, gapID); err != nil {

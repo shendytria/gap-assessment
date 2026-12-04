@@ -2,9 +2,21 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "@/lib/session";
 import { api } from "@/lib/api";
+
+const PAGE_SUBTITLES: Array<{ match: (p: string) => boolean; label: string }> = [
+  { match: (p) => p === "/home", label: "Regulatory compliance overview & activities." },
+  { match: (p) => p.startsWith("/regulations"), label: "Manage regulatory documents & clause uploads." },
+  { match: (p) => p.startsWith("/gap-analysis"), label: "Regulatory gap assessment & action plan review." },
+  { match: (p) => p.startsWith("/approvals"), label: "Multi-stage approval queue & compliance monitoring." },
+  { match: (p) => p.startsWith("/execution"), label: "Action plan execution & evidence tracking." },
+  { match: (p) => p.startsWith("/master-list"), label: "Master register of regulations & compliance status." },
+  { match: (p) => p.startsWith("/audit-trail"), label: "Immutable activity logs & GxP audit trail." },
+  { match: (p) => p.startsWith("/settings"), label: "Users, roles, departments & system configuration." },
+  { match: (p) => p.startsWith("/change-password"), label: "Account password & security settings." },
+];
 
 type AppNotification = {
   notificationId: number;
@@ -20,6 +32,7 @@ type AppNotification = {
 export default function AppHeader() {
   const { me } = useSession();
   const router = useRouter();
+  const pathname = usePathname();
 
   const [notifs, setNotifs] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -114,10 +127,17 @@ export default function AppHeader() {
       .slice(0, 2)
       .join("");
 
+  const pageSubtitle =
+    PAGE_SUBTITLES.find((entry) => entry.match(pathname))?.label ||
+    "Regulatory gap assessment & compliance portal.";
+
   return (
     <header className="app-header">
-      {/* Left Spacer */}
-      <div className="header-left" />
+      {/* Executive Greeting */}
+      <div className="header-left">
+        <div className="header-greeting">Hello, {me.user.fullName}!</div>
+        <div className="header-subtitle">{pageSubtitle}</div>
+      </div>
 
       {/* Right Actions */}
       <div className="header-actions">
@@ -243,11 +263,11 @@ export default function AppHeader() {
             }}
             aria-label="User menu"
           >
-            <div className="header-avatar">{userInitials}</div>
             <div className="header-user-text">
               <div className="header-user-name">{me.user.fullName}</div>
               <div className="header-user-role">{me.user.roleName}</div>
             </div>
+            <div className="header-avatar">{userInitials}</div>
             <svg
               className="header-chevron"
               width="14"

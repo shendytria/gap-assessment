@@ -85,7 +85,11 @@ export default function GapAnalysisListPage() {
     } else if (t === "verified") {
       setToast("Assessment successfully verified and sent to Stage 1 Approval.");
     } else if (t === "sent_pic") {
-      setToast("Assessment sent to PIC Area to fill Action Plan.");
+      setToast("Gap analysis submitted to PIC Area to fill Action Plans.");
+    } else if (t === "submitted_staff_review") {
+      setToast("Action Plan submitted to Co Gap Staff for completeness check.");
+    } else if (t === "submitted_spv") {
+      setToast("Assessment submitted to Co Gap Supervisor for verification.");
     } else if (t === "returned_pic") {
       setToast("Assessment returned to PIC Area with revision notes.");
     } else if (t === "returned") {
@@ -149,10 +153,10 @@ export default function GapAnalysisListPage() {
   const visibleItems = picActionTab
     ? (items || []).filter((d) => !!d.needsPicActionPlan)
     : staffTaskTab
-    ? (items || []).filter(isStaffTask)
-    : statusFilter
-    ? (items || []).filter((d) => d.workflowStatus === statusFilter)
-    : items || [];
+      ? (items || []).filter(isStaffTask)
+      : statusFilter
+        ? (items || []).filter((d) => d.workflowStatus === statusFilter)
+        : items || [];
 
   useEffect(() => {
     setPage(1);
@@ -331,7 +335,7 @@ export default function GapAnalysisListPage() {
               <th>100% Comply</th>
               <th>50% Comply</th>
               <th>0% Comply</th>
-              {canDownloadPdf && <th style={{ textAlign: "right" }}>PDF Report</th>}
+              {canDownloadPdf && <th style={{ textAlign: "right" }}>Action</th>}
             </tr>
           </thead>
           <tbody>
@@ -354,7 +358,7 @@ export default function GapAnalysisListPage() {
                     <span className="badge badge-info">{doc.siteCode}</span>
                   </td>
                   <td>
-                    <Link href={`/gap-analysis/${doc.gapId}`} style={{ fontWeight: 700 }}>
+                    <Link href={`/gap-analysis/${doc.gapId}?from=/gap-analysis`} style={{ fontWeight: 700 }}>
                       {doc.gapNo}
                     </Link>
                   </td>
@@ -405,12 +409,26 @@ export default function GapAnalysisListPage() {
                         {isStage1Completed(doc.workflowStatus) ? (
                           <button
                             type="button"
-                            className="btn btn-ghost"
-                            style={{ minHeight: "28px", padding: "0 0.55rem", fontSize: "0.78rem" }}
+                            className="btn btn-pdf btn-pdf-sm"
                             disabled={loadingPdfId === doc.gapId}
                             onClick={() => handleOpenPdf(doc.gapId)}
                           >
-                            {loadingPdfId === doc.gapId ? "Loading..." : "Download PDF"}
+                            <svg
+                              viewBox="0 0 24 24"
+                              width="14"
+                              height="14"
+                              fill="none"
+                              stroke="currentColor"
+                              strokeWidth="2.2"
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                              <polyline points="7 10 12 15 17 10" />
+                              <line x1="12" y1="15" x2="12" y2="3" />
+                            </svg>
+                            <span>{loadingPdfId === doc.gapId ? "Loading..." : "Download PDF"}</span>
                           </button>
                         ) : doc.workflowStatus !== "CLOSED" ? (
                           <span className="muted" style={{ fontSize: "0.78rem" }}>—</span>

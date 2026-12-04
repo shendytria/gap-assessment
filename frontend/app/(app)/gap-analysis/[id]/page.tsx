@@ -175,8 +175,8 @@ function DeptMultiSelect({
   const summaryText = isAll
     ? allLabel
     : selectedDepts.length > 0
-    ? selectedDepts.map((d) => d.code).join(", ")
-    : "— Select —";
+      ? selectedDepts.map((d) => d.code).join(", ")
+      : "— Select —";
 
   const toggleAll = () => {
     if (isAll) {
@@ -502,19 +502,8 @@ export default function GapAnalysisDetailPage() {
     const fromParam = new URLSearchParams(window.location.search).get("from");
     if (fromParam && fromParam.startsWith("/") && !fromParam.startsWith("//")) {
       setBackTarget(fromParam);
-      return;
-    }
-    if (document.referrer) {
-      try {
-        const ref = new URL(document.referrer);
-        if (
-          ref.origin === window.location.origin &&
-          ref.pathname.startsWith("/") &&
-          ref.pathname !== window.location.pathname
-        ) {
-          setBackTarget(`${ref.pathname}${ref.search}`);
-        }
-      } catch {}
+    } else {
+      setBackTarget("/gap-analysis");
     }
   }, []);
 
@@ -536,7 +525,7 @@ export default function GapAnalysisDetailPage() {
         if (data.siteId) {
           api<DeptOption[]>(`/api/departments?siteId=${data.siteId}`)
             .then((d) => setDepartments((d || []).filter((x: any) => x.isActive !== false)))
-            .catch(() => {});
+            .catch(() => { });
           api<
             {
               id: number;
@@ -549,7 +538,7 @@ export default function GapAnalysisDetailPage() {
             }[]
           >(`/api/users?siteId=${data.siteId}`)
             .then((u) => setUsers((u || []).filter((x) => x.isActive !== false)))
-            .catch(() => {});
+            .catch(() => { });
         }
 
         // Check if current user has an active pending approval for this gap document
@@ -601,8 +590,8 @@ export default function GapAnalysisDetailPage() {
         type: "ok",
         text:
           signDecision === "APPROVE"
-            ? `Dokumen ${doc?.gapNo} (${pendingApproval.stage}) berhasil disetujui secara elektronik.`
-            : `Dokumen ${doc?.gapNo} (${pendingApproval.stage}) telah ditolak dan dikembalikan untuk revisi.`,
+            ? `Dokumen ${doc?.gapNo} (${pendingApproval.stage}) successfully approved electronically.`
+            : `Dokumen ${doc?.gapNo} (${pendingApproval.stage}) has been rejected and returned for revision.`,
       });
       loadDoc();
     } catch (err: any) {
@@ -860,16 +849,16 @@ export default function GapAnalysisDetailPage() {
       c.deptInControlIds?.length
         ? c.deptInControlIds
         : c.deptInControlId
-        ? [c.deptInControlId]
-        : []
+          ? [c.deptInControlId]
+          : []
     );
     const filtered = c.deptInControlAll
       ? activePics
       : deptIds.size > 0
-      ? activePics.filter(
+        ? activePics.filter(
           (u) => u.departmentId != null && deptIds.has(u.departmentId)
         )
-      : activePics;
+        : activePics;
     if (c.picUserId && !filtered.some((u) => u.id === c.picUserId)) {
       const current = users.find((u) => u.id === c.picUserId);
       if (current) return [current, ...filtered];
@@ -936,16 +925,13 @@ export default function GapAnalysisDetailPage() {
       );
       setHasUnsavedChanges(false);
       setConfirmAction(null);
-      setMsg({
-        type: "ok",
-        text:
-          res?.workflowStatus === "ACTION_PLAN"
-            ? "Gap analysis submitted directly to PIC Area to fill Action Plans."
-            : res?.workflowStatus === "STAFF_REVIEW"
-            ? "Action Plan submitted to Co Gap Staff for completeness check."
-            : "Assessment submitted to Co Gap Supervisor for verification.",
-      });
-      loadDoc();
+      const toastParam =
+        res?.workflowStatus === "ACTION_PLAN"
+          ? "sent_pic"
+          : res?.workflowStatus === "STAFF_REVIEW"
+            ? "submitted_staff_review"
+            : "submitted_spv";
+      router.push(`/gap-analysis?toast=${toastParam}`);
     } catch (err: any) {
       setConfirmAction(null);
       setMsg({ type: "err", text: err.message || "Failed to submit." });
@@ -979,11 +965,7 @@ export default function GapAnalysisDetailPage() {
         setShowStaffReviewModal(false);
         setReturnPicNotes("");
         setHasUnsavedChanges(false);
-        setMsg({
-          type: "ok",
-          text: "Returned to PIC Area with revision notes.",
-        });
-        loadDoc();
+        router.push("/gap-analysis?toast=returned_pic");
       } catch (err: any) {
         setMsg({ type: "err", text: err.message || "Failed to return to PIC Area." });
       } finally {
@@ -1018,11 +1000,7 @@ export default function GapAnalysisDetailPage() {
       );
       setShowStaffReviewModal(false);
       setHasUnsavedChanges(false);
-      setMsg({
-        type: "ok",
-        text: "Assessment submitted to Co Gap Supervisor for verification.",
-      });
-      loadDoc();
+      router.push("/gap-analysis?toast=submitted_spv");
     } catch (err: any) {
       setShowStaffReviewModal(false);
       setMsg({ type: "err", text: err.message || "Failed to submit to Supervisor." });
@@ -1115,10 +1093,10 @@ export default function GapAnalysisDetailPage() {
         verifyDecision === "RETURN_DRAFT"
           ? "returned"
           : verifyDecision === "RETURN_PIC"
-          ? "returned_pic"
-          : verifyDecision === "SEND_PIC"
-          ? "sent_pic"
-          : "verified";
+            ? "returned_pic"
+            : verifyDecision === "SEND_PIC"
+              ? "sent_pic"
+              : "verified";
       router.push(`/gap-analysis?toast=${toastParam}`);
     } catch (err: any) {
       setMsg({ type: "err", text: err.message || "Failed to complete verification." });
@@ -1185,10 +1163,25 @@ export default function GapAnalysisDetailPage() {
               doc.workflowStatus === "CLOSED") && (
               <button
                 type="button"
-                className="btn btn-ghost"
+                className="btn btn-pdf"
                 onClick={() => setShowLampiran1(true)}
               >
-                Download PDF Report
+                <svg
+                  viewBox="0 0 24 24"
+                  width="16"
+                  height="16"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span>Download PDF Report</span>
               </button>
             )}
           <button type="button" onClick={handleBackClick} className="btn btn-ghost">
@@ -1222,7 +1215,7 @@ export default function GapAnalysisDetailPage() {
             {doc.otherSites.map((s) => (
               <Link
                 key={s.gapId}
-                href={`/gap-analysis/${s.gapId}?from=/regulations`}
+                href={`/gap-analysis/${s.gapId}?from=${encodeURIComponent(backTarget)}`}
                 className="btn btn-ghost"
                 style={{
                   fontSize: "0.78rem",
@@ -1357,7 +1350,7 @@ export default function GapAnalysisDetailPage() {
                 </>
               )}
               {showEvidenceColumn && (
-                <th style={{ minWidth: "180px" }}>Bukti Pemenuhan (Evidence)</th>
+                <th style={{ minWidth: "180px" }}>Evidence of Compliance</th>
               )}
             </tr>
           </thead>
@@ -1376,8 +1369,8 @@ export default function GapAnalysisDetailPage() {
               const displayStatus = c.isInfo
                 ? "INFO"
                 : !c.isApplicable
-                ? "NA"
-                : c.status || c.proposedStatus;
+                  ? "NA"
+                  : c.status || c.proposedStatus;
 
               return (
                 <tr key={c.gapAnalysisId} style={{ background: isInfoRow ? "var(--surface-2)" : undefined }}>
@@ -1516,13 +1509,12 @@ export default function GapAnalysisDetailPage() {
                       <span className="badge badge-gray">NA</span>
                     ) : displayStatus ? (
                       <span
-                        className={`badge ${
-                          displayStatus === "100"
+                        className={`badge ${displayStatus === "100"
                             ? "badge-ok"
                             : displayStatus === "50"
-                            ? "badge-warn"
-                            : "badge-err"
-                        }`}
+                              ? "badge-warn"
+                              : "badge-err"
+                          }`}
                       >
                         {displayStatus}%
                       </span>
@@ -1562,10 +1554,10 @@ export default function GapAnalysisDetailPage() {
                                 canEditActionPlan
                                   ? "Action plan..."
                                   : canEditActionPlanOnly && !inMyPicDept
-                                  ? `Dept: ${c.deptInControlCodes?.join(", ") || c.deptInControlCode || "Other"}`
-                                  : needsActionPlan && (isStaff || isSupervisor)
-                                  ? "Filled by PIC Area"
-                                  : "—"
+                                    ? `Dept: ${c.deptInControlCodes?.join(", ") || c.deptInControlCode || "Other"}`
+                                    : needsActionPlan && (isStaff || isSupervisor)
+                                      ? "Filled by PIC Area"
+                                      : "—"
                               }
                               style={{
                                 width: "100%",
@@ -1736,8 +1728,8 @@ export default function GapAnalysisDetailPage() {
               {isPic && doc.workflowStatus === "ACTION_PLAN"
                 ? "Submit to Co Gap Staff"
                 : doc.workflowStatus === "DRAFT" && draftNeedsPicActionPlan
-                ? "Submit to PIC Area"
-                : "Submit to Supervisor"}
+                  ? "Submit to PIC Area"
+                  : "Submit to Supervisor"}
             </button>
           )}
           {isSupervisor && (doc.workflowStatus === "DRAFT" || doc.workflowStatus === "SUPERVISOR_VERIFICATION") && (
@@ -1850,12 +1842,12 @@ export default function GapAnalysisDetailPage() {
                     {saving
                       ? "Processing..."
                       : isReturnDraftSelected
-                      ? "Return to Draft"
-                      : isReturnPicSelected
-                      ? "Return to PIC Area"
-                      : needsPicActionPlan
-                      ? "Send to PIC Area"
-                      : "Confirm & Send to Stage 1"}
+                        ? "Return to Draft"
+                        : isReturnPicSelected
+                          ? "Return to PIC Area"
+                          : needsPicActionPlan
+                            ? "Send to PIC Area"
+                            : "Confirm & Send to Stage 1"}
                   </button>
                 </div>
               </form>
@@ -1873,8 +1865,8 @@ export default function GapAnalysisDetailPage() {
                   ? isPic && doc.workflowStatus === "ACTION_PLAN"
                     ? "Submit to Co Gap Staff"
                     : doc.workflowStatus === "DRAFT" && draftNeedsPicActionPlan
-                    ? "Submit to PIC Area"
-                    : "Submit to Supervisor"
+                      ? "Submit to PIC Area"
+                      : "Submit to Supervisor"
                   : "Unsaved Changes"}
               </h2>
               <button
@@ -1890,10 +1882,10 @@ export default function GapAnalysisDetailPage() {
                 ? isPic && doc.workflowStatus === "ACTION_PLAN"
                   ? "Submit your Action Plans to Co Gap Staff for completeness check?"
                   : doc.workflowStatus === "STAFF_REVIEW"
-                  ? "Forward this completed Gap Analysis & Action Plan to Co Gap Supervisor for final verification before Stage 1?"
-                  : draftNeedsPicActionPlan
-                  ? "This assessment has clauses below 100%. Submit directly to PIC Area to fill Action Plans?"
-                  : "All clauses are 100% or complete. Submit this gap analysis to Co Gap Supervisor for verification?"
+                    ? "Forward this completed Gap Analysis & Action Plan to Co Gap Supervisor for final verification before Stage 1?"
+                    : draftNeedsPicActionPlan
+                      ? "This assessment has clauses below 100%. Submit directly to PIC Area to fill Action Plans?"
+                      : "All clauses are 100% or complete. Submit this gap analysis to Co Gap Supervisor for verification?"
                 : "You have unsaved changes. Are you sure you want to leave this page?"}
             </p>
             <div className="modal-actions" style={{ marginTop: 0 }}>
@@ -1926,8 +1918,8 @@ export default function GapAnalysisDetailPage() {
                 {saving
                   ? "Processing..."
                   : confirmAction === "submit_next"
-                  ? "Yes, Submit"
-                  : "Leave"}
+                    ? "Yes, Submit"
+                    : "Leave"}
               </button>
             </div>
           </div>
@@ -2018,8 +2010,8 @@ export default function GapAnalysisDetailPage() {
                     {saving
                       ? "Processing..."
                       : isReturnSelected
-                      ? "Return to PIC Area"
-                      : "Submit to Supervisor"}
+                        ? "Return to PIC Area"
+                        : "Submit to Supervisor"}
                   </button>
                 </div>
               </form>
@@ -2127,8 +2119,8 @@ export default function GapAnalysisDetailPage() {
                   {signSubmitting
                     ? "Processing Signature..."
                     : signDecision === "APPROVE"
-                    ? "Sign & Approve"
-                    : "Confirm Rejection"}
+                      ? "Sign & Approve"
+                      : "Confirm Rejection"}
                 </button>
               </div>
             </form>
