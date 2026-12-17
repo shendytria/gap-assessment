@@ -3,7 +3,7 @@
 -- Source : URS Gap Assessment Online (Kalbe Consumer Health)
 --          WI-QO-QS-1023.04 Panduan Penyusunan Gap Analysis Legal & Other Requirements Compliance
 --          (format penomoran, Master List, rumus kepatuhan, aturan approval mengikuti WI)
--- Scope  : sites CKR / PLG / PLM
+-- Scope  : sites CKR / PLG / SFL
 -- Notes  : * Asumsi yang belum ada di URS/WI ditandai  [ASSUMPTION]
 --          * Audit trail (log_history) bersifat append-only (data integrity / ERES)
 -- =============================================================================
@@ -45,7 +45,7 @@ CREATE TYPE due_change_status  AS ENUM ('REQUESTED', 'APPROVED', 'REJECTED');
 -- -----------------------------------------------------------------------------
 CREATE TABLE site (
     site_id     SMALLINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    site_code   VARCHAR(10)  NOT NULL UNIQUE,            -- CKR / PLG / PLM
+    site_code   VARCHAR(10)  NOT NULL UNIQUE,            -- CKR / PLG / SFL
     site_name   VARCHAR(100) NOT NULL,
     is_active   BOOLEAN      NOT NULL DEFAULT TRUE,
     created_at  TIMESTAMPTZ  NOT NULL DEFAULT now(),
@@ -56,7 +56,7 @@ CREATE TABLE site (
 INSERT INTO site (site_code, site_name) VALUES
     ('CKR', 'Cikarang'),
     ('PLG', 'Pulogadung'),
-    ('PLM', 'Pulomas');
+    ('SFL', 'Saka Farma Laboratories');
 
 CREATE TABLE category (
     category_id   SMALLINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -125,7 +125,7 @@ FROM (VALUES
     ('CO_GAP_STAFF','MASTER_LIST',          TRUE, FALSE, FALSE, TRUE),
     ('CO_GAP_STAFF','UPLOAD_REGULATION',    TRUE, TRUE,  FALSE, FALSE),
     ('CO_GAP_STAFF','GAP_ANALYSIS',         TRUE, TRUE,  FALSE, TRUE),
-    ('CO_GAP_STAFF','DELEGATION',           TRUE, TRUE,  FALSE, FALSE),
+    ('CO_GAP_STAFF','DELEGATION',           TRUE, FALSE, FALSE, FALSE),
     ('CO_GAP_STAFF','AUDIT_TRAIL',          TRUE, FALSE, FALSE, TRUE),
     ('CO_GAP_STAFF','SETTING',              TRUE, FALSE, FALSE, FALSE),
     -- Co Gap Supervisor (Administrator - Akses Penuh ke Seluruh 11 Modul)
@@ -138,13 +138,14 @@ FROM (VALUES
     ('CO_GAP_SUPERVISOR','APPROVAL_S2',           TRUE, TRUE,  TRUE,  TRUE),
     ('CO_GAP_SUPERVISOR','OUTSTANDING_EXECUTION', TRUE, TRUE,  TRUE,  TRUE),
     ('CO_GAP_SUPERVISOR','MONITORING',            TRUE, TRUE,  TRUE,  TRUE),
-    ('CO_GAP_SUPERVISOR','AUDIT_TRAIL',           TRUE, TRUE,  TRUE,  TRUE),
+    ('CO_GAP_SUPERVISOR','AUDIT_TRAIL',           TRUE, FALSE, FALSE, TRUE),
     ('CO_GAP_SUPERVISOR','SETTING',               TRUE, TRUE,  TRUE,  TRUE),
     -- PIC Area
     ('PIC_AREA','DASHBOARD',                TRUE, FALSE, FALSE, FALSE),
     ('PIC_AREA','MASTER_LIST',              TRUE, FALSE, FALSE, FALSE),
     ('PIC_AREA','GAP_ANALYSIS',             TRUE, TRUE,  FALSE, FALSE),
     ('PIC_AREA','OUTSTANDING_EXECUTION',    TRUE, TRUE,  FALSE, FALSE),
+    ('PIC_AREA','AUDIT_TRAIL',              TRUE, FALSE, FALSE, FALSE),
     -- Manager Area
     ('MANAGER_AREA','DASHBOARD',            TRUE, FALSE, FALSE, FALSE),
     ('MANAGER_AREA','MASTER_LIST',          TRUE, FALSE, FALSE, FALSE),
@@ -327,7 +328,7 @@ CREATE TABLE gap_document (
     created_by       INT         NOT NULL REFERENCES users(user_id),
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
-    CONSTRAINT ck_gap_no_format CHECK (gap_no ~ '^GAP-(QU|HE|SA|EN|MG|HS)-[0-9]{4}-(CKR|PLG|PLM)-[0-9]{3}\.[0-9]{2}$'),
+    CONSTRAINT ck_gap_no_format CHECK (gap_no ~ '^GAP-(QU|HE|SA|EN|MG|HS)-[0-9]{4}-(CKR|PLG|SFL)-[0-9]{3}\.[0-9]{2}$'),
     CONSTRAINT uq_gap_regulation_site UNIQUE (regulation_id, site_id),
     CONSTRAINT uq_gap_seq_rev         UNIQUE (site_id, category_id, gap_year, seq_no, revision_no)
 );
@@ -465,8 +466,9 @@ CREATE TABLE action_plan (
     close_date       DATE,                                      -- tanggal penutupan (lead time = close_date - create_date)
     verified_by   INT REFERENCES users(user_id),             -- WI Lampiran 3 kol. 9: verifikasi Co Gap Supervisor
     verified_at   TIMESTAMPTZ,
-    fulfillment_notes TEXT,                                     -- WI Lampiran 3 kol. 11: catatan pemenuhan gap
-    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    fulfillment_notes     TEXT,                                 -- WI Lampiran 3 kol. 11: catatan pemenuhan gap
+    overdue_justification TEXT,                                 -- URS 008A/010B: justifikasi wajib jika overdue
+    created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT ck_action_plan_dates CHECK (due_date >= create_date AND (close_date IS NULL OR close_date >= create_date))
 );
@@ -935,7 +937,8 @@ SELECT ap.action_plan_id, ap.gap_analysis_id, ga.gap_id, g.gap_no, g.site_id, ga
        CASE WHEN ap.close_date IS NOT NULL AND ap.close_date <= ap.due_date THEN 'ON_TIME'
             WHEN ap.close_date IS NULL     AND CURRENT_DATE  >  ap.due_date THEN 'OVERDUE'
             WHEN ap.close_date IS NOT NULL                                  THEN 'CLOSED_LATE'   -- [ASSUMPTION] ditutup setelah due date
-            ELSE 'PENDING' END AS monitoring_status
+            ELSE 'PENDING' END AS monitoring_status,
+       ap.overdue_justification
 FROM action_plan ap
 JOIN gap_analysis ga ON ga.gap_analysis_id = ap.gap_analysis_id
 JOIN gap_document g  ON g.gap_id = ga.gap_id;

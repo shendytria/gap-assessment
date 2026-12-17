@@ -717,6 +717,7 @@ func parseEvidenceUpload(w http.ResponseWriter, r *http.Request, planID int64) (
 		}
 		req.ProgressStatus = r.FormValue("progressStatus")
 		req.Notes = r.FormValue("notes")
+		req.OverdueJustification = r.FormValue("overdueJustification")
 		req.EvidenceText = r.FormValue("evidenceText")
 
 		file, header, err := r.FormFile("evidenceFile")

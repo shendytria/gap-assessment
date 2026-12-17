@@ -7,6 +7,14 @@ func (s *Store) EnsureSchema(ctx context.Context) error {
 	stmts := []string{
 		`ALTER TYPE gap.gap_workflow_status ADD VALUE IF NOT EXISTS 'STAFF_REVIEW' AFTER 'ACTION_PLAN'`,
 		`ALTER TABLE gap.action_plan ADD COLUMN IF NOT EXISTS execution_status VARCHAR(40) NOT NULL DEFAULT 'IN_PROGRESS'`,
+		`ALTER TABLE gap.action_plan ADD COLUMN IF NOT EXISTS overdue_justification TEXT`,
+		`INSERT INTO gap.role_permission (role_id, module, can_view, can_edit, can_approve, can_download_pdf)
+		 SELECT r.role_id, 'AUDIT_TRAIL', TRUE, FALSE, FALSE, FALSE
+		 FROM gap.role r WHERE r.role_code = 'PIC_AREA'
+		 ON CONFLICT (role_id, module) DO UPDATE SET can_view = TRUE, can_edit = FALSE, can_approve = FALSE`,
+		`UPDATE gap.role_permission SET can_edit = FALSE, can_approve = FALSE WHERE module = 'AUDIT_TRAIL'`,
+		`UPDATE gap.role_permission SET can_edit = FALSE, can_approve = FALSE
+		 WHERE module = 'DELEGATION' AND role_id = (SELECT role_id FROM gap.role WHERE role_code = 'CO_GAP_STAFF')`,
 		`ALTER TABLE gap.action_plan_due_change ADD COLUMN IF NOT EXISTS verification_notes TEXT`,
 		`ALTER TABLE gap.evidence ADD COLUMN IF NOT EXISTS evidence_type VARCHAR(20) NOT NULL DEFAULT 'FILE'`,
 		`ALTER TABLE gap.evidence ADD COLUMN IF NOT EXISTS evidence_text TEXT`,
@@ -22,7 +30,7 @@ func (s *Store) EnsureSchema(ctx context.Context) error {
 			WHERE c.category_id = p_category_id AND s.site_id = p_site_id;
 		$$`,
 		`ALTER TABLE gap.gap_document DROP CONSTRAINT IF EXISTS ck_gap_no_format`,
-		`ALTER TABLE gap.gap_document ADD CONSTRAINT ck_gap_no_format CHECK (gap_no ~ '^GAP-(QU|HE|SA|EN|MG|HS)-[0-9]{4}-(CKR|PLG|PLM)-[0-9]{3}\.[0-9]{2}$')`,
+		`ALTER TABLE gap.gap_document ADD CONSTRAINT ck_gap_no_format CHECK (gap_no ~ '^GAP-(QU|HE|SA|EN|MG|HS)-[0-9]{4}-(CKR|PLG|SFL)-[0-9]{3}\.[0-9]{2}$')`,
 		`CREATE OR REPLACE FUNCTION gap.fn_audit_row() RETURNS trigger LANGUAGE plpgsql AS $$
 		DECLARE
 			v_user      INT  := NULLIF(current_setting('app.user_id', true), '')::INT;
@@ -126,8 +134,14 @@ func (s *Store) EnsureSchema(ctx context.Context) error {
 					ELSIF COALESCE(v_old->>'progress_pct','') <> COALESCE(v_new->>'progress_pct','') THEN
 						v_desc := 'Action Plan' || COALESCE(' for Clause ' || v_clause_no, '') || COALESCE(' (' || v_gap_no || ')', '')
 							   || ' progress updated from ' || COALESCE(v_old->>'progress_pct','0') || '% to ' || COALESCE(v_new->>'progress_pct','0') || '%';
+					ELSIF COALESCE(v_old->>'overdue_justification','') <> COALESCE(v_new->>'overdue_justification','') THEN
+						v_desc := 'Action Plan' || COALESCE(' for Clause ' || v_clause_no, '') || COALESCE(' (' || v_gap_no || ')', '')
+							   || ' overdue justification recorded';
 					ELSE
 						v_desc := 'Action Plan' || COALESCE(' for Clause ' || v_clause_no, '') || COALESCE(' (' || v_gap_no || ')', '') || ' updated';
+					END IF;
+					IF COALESCE(v_old->>'overdue_justification','') <> COALESCE(v_new->>'overdue_justification','') AND COALESCE(BTRIM(v_new->>'overdue_justification'), '') <> '' THEN
+						v_desc := v_desc || ' - Overdue Justification: ' || left(BTRIM(v_new->>'overdue_justification'), 160);
 					END IF;
 				ELSIF TG_OP = 'INSERT' THEN
 					v_desc := 'Action Plan' || COALESCE(' for Clause ' || v_clause_no, '') || COALESCE(' (' || v_gap_no || ')', '') || ' created';
@@ -258,6 +272,19 @@ func (s *Store) EnsureSchema(ctx context.Context) error {
 		END $$`,
 		`DROP TRIGGER IF EXISTS trg_audit_gap_doc ON gap.gap_document`,
 		`CREATE TRIGGER trg_audit_gap_doc AFTER INSERT OR UPDATE OR DELETE ON gap.gap_document FOR EACH ROW EXECUTE FUNCTION gap.fn_audit_row('GAP_ANALYSIS_ACTION_PLAN','gap_id')`,
+		`CREATE OR REPLACE VIEW gap.v_action_plan_monitoring AS
+		 SELECT ap.action_plan_id, ap.gap_analysis_id, ga.gap_id, g.gap_no, g.site_id, ga.dept_in_control_id,
+		        ap.pic_user_id, ap.pic_initials, ap.create_date, ap.due_date, ap.close_date,
+		        CASE WHEN ap.close_date IS NOT NULL THEN ap.close_date - ap.create_date END AS lead_time_days,
+		        CASE WHEN ap.close_date IS NULL AND CURRENT_DATE > ap.due_date THEN CURRENT_DATE - ap.due_date ELSE 0 END AS overdue_days,
+		        CASE WHEN ap.close_date IS NOT NULL AND ap.close_date <= ap.due_date THEN 'ON_TIME'
+		             WHEN ap.close_date IS NULL     AND CURRENT_DATE  >  ap.due_date THEN 'OVERDUE'
+		             WHEN ap.close_date IS NOT NULL                                  THEN 'CLOSED_LATE'
+		             ELSE 'PENDING' END AS monitoring_status,
+		        ap.overdue_justification
+		 FROM gap.action_plan ap
+		 JOIN gap.gap_analysis ga ON ga.gap_analysis_id = ap.gap_analysis_id
+		 JOIN gap.gap_document g  ON g.gap_id = ga.gap_id`,
 	}
 	for _, stmt := range stmts {
 		if _, err := s.Pool.Exec(ctx, stmt); err != nil {

@@ -30,7 +30,7 @@ type CreateRegulationReq struct {
 	PdfFilePath          string        `json:"pdfFilePath"`
 	PdfSha256            string        `json:"pdfSha256"`
 	ReadMode             string        `json:"readMode"` // AUTO, MANUAL
-	SiteIDs              []int         `json:"siteIds"`  // CKR, PLG, PLM (creates gap doc per site)
+	SiteIDs              []int         `json:"siteIds"`  // CKR, PLG, SFL (creates gap doc per site)
 	Clauses              []ClauseInput `json:"clauses"`
 	ChangePoints         *string       `json:"changePoints"`
 	NewCount             *int          `json:"newCount"`

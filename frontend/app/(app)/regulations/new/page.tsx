@@ -367,7 +367,7 @@ export default function NewRegulationPage() {
     setError(null);
 
     if (selectedSites.length === 0) {
-      setError("Please select at least one target site (CKR, PLG, or PLM).");
+      setError("Please select at least one target site (CKR, PLG, or SFL).");
       return;
     }
     if (!legalNumber.trim() || !title.trim()) {

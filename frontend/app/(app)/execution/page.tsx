@@ -66,6 +66,7 @@ type ActionPlanItem = {
   verifiedByName: string;
   verifiedAt: string | null;
   fulfillmentNotes: string;
+  overdueJustification?: string;
   returnNotes?: string;
   returnedByName?: string;
   notes: string;
@@ -96,6 +97,7 @@ export default function ExecutionPage() {
   const [selectedPlan, setSelectedPlan] = useState<ActionPlanItem | null>(null);
   const [progressStatus, setProgressStatus] = useState<"IN_PROGRESS" | "COMPLETED">("IN_PROGRESS");
   const [notes, setNotes] = useState("");
+  const [overdueJustification, setOverdueJustification] = useState("");
   const [evidenceText, setEvidenceText] = useState("");
   const [evidenceFile, setEvidenceFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -176,10 +178,14 @@ export default function ExecutionPage() {
   const total = (plans || []).length;
   const pagedPlans = (plans || []).slice((page - 1) * pageSize, page * pageSize);
 
+  const isPlanOverdue = (p: ActionPlanItem | null) =>
+    Boolean(p && (p.monitoringStatus === "Overdue" || p.overdueDays > 0));
+
   const openUpdateModal = (p: ActionPlanItem) => {
     setSelectedPlan(p);
     setProgressStatus(p.executionStatus === "PENDING_VERIFICATION" ? "COMPLETED" : "IN_PROGRESS");
     setNotes(p.notes || p.fulfillmentNotes || p.progressNotes || "");
+    setOverdueJustification(p.overdueJustification || "");
     setEvidenceText("");
     setEvidenceFile(null);
     setError(null);
@@ -215,6 +221,10 @@ export default function ExecutionPage() {
 
     const hasExistingEvidence = (selectedPlan.evidences?.length || 0) > 0 || selectedPlan.evidenceCount > 0;
     const hasNewEvidence = evidenceText.trim().length > 0 || evidenceFile !== null;
+    if (isPlanOverdue(selectedPlan) && !overdueJustification.trim()) {
+      setError("Overdue justification is required because this action plan has passed its target due date.");
+      return;
+    }
     if (progressStatus === "COMPLETED" && !hasExistingEvidence && !hasNewEvidence) {
       setError("Evidence (text or PDF/image upload) is required when selecting Completed – Submit for Verification.");
       return;
@@ -225,6 +235,9 @@ export default function ExecutionPage() {
       const formData = new FormData();
       formData.append("progressStatus", progressStatus);
       formData.append("notes", notes.trim());
+      if (overdueJustification.trim()) {
+        formData.append("overdueJustification", overdueJustification.trim());
+      }
       if (evidenceText.trim()) {
         formData.append("evidenceText", evidenceText.trim());
       }
@@ -497,7 +510,7 @@ export default function ExecutionPage() {
                         <div
                           className="badge badge-err"
                           style={{ fontSize: "0.68rem", marginTop: "0.2rem", cursor: "help", whiteSpace: "nowrap" }}
-                          title={`Penolakan Stage 2: ${p.returnNotes}`}
+                          title={`Stage 2 Rejection: ${p.returnNotes}`}
                         >
                           Stage 2 Rejected
                         </div>
@@ -537,16 +550,37 @@ export default function ExecutionPage() {
                         </span>
                       )}
                     </td>
-                    <td style={{ whiteSpace: "nowrap" }}>
-                      <span className={`badge ${statusBadge}`}>
+                    <td style={{ maxWidth: "210px" }}>
+                      <span className={`badge ${statusBadge}`} style={{ whiteSpace: "nowrap" }}>
                         {p.monitoringStatus} {p.overdueDays > 0 ? `(${p.overdueDays}d)` : ""}
                       </span>
                       {p.closeDate && (
-                        <div style={{ fontSize: "0.74rem", color: "var(--muted)", marginTop: "0.25rem" }}>
+                        <div style={{ fontSize: "0.74rem", color: "var(--muted)", marginTop: "0.25rem", whiteSpace: "nowrap" }}>
                           Closed: {new Date(p.closeDate).toLocaleDateString()}
                           {p.leadTimeDays !== null && (
                             <div>Lead time: <strong>{p.leadTimeDays} days</strong></div>
                           )}
+                        </div>
+                      )}
+                      {p.overdueJustification && (
+                        <div
+                          style={{
+                            fontSize: "0.73rem",
+                            color: "#991b1b",
+                            background: "#fef2f2",
+                            border: "1px solid #fecaca",
+                            borderRadius: "6px",
+                            padding: "0.25rem 0.45rem",
+                            marginTop: "0.3rem",
+                            whiteSpace: "normal",
+                            lineHeight: 1.35,
+                          }}
+                          title={p.overdueJustification}
+                        >
+                          <strong>Justification:</strong>{" "}
+                          {p.overdueJustification.length > 70
+                            ? `${p.overdueJustification.slice(0, 70)}…`
+                            : p.overdueJustification}
                         </div>
                       )}
                     </td>
@@ -600,7 +634,7 @@ export default function ExecutionPage() {
                           <span
                             className="badge badge-gray"
                             style={{ fontSize: "0.72rem" }}
-                            title={`Tugas ini diberikan kepada ${p.picName || "PIC lain"}`}
+                            title={`This task is assigned to ${p.picName || "another PIC"}`}
                           >
                             {p.picName ? `PIC: ${p.picName}` : "Other PIC"}
                           </span>
@@ -789,6 +823,40 @@ export default function ExecutionPage() {
                 </select>
               </div>
 
+              {isPlanOverdue(selectedPlan) && (
+                <div
+                  className="field"
+                  style={{
+                    padding: "0.7rem 0.85rem",
+                    background: "#fef2f2",
+                    border: "1px solid #fecaca",
+                    borderRadius: "8px",
+                    marginBottom: "0.9rem",
+                  }}
+                >
+                  <label htmlFor="overdueJustification" style={{ color: "#991b1b", fontWeight: 700 }}>
+                    Overdue Justification <span style={{ color: "#c52a2a" }}>*</span>
+                  </label>
+                  <div className="small" style={{ color: "#7f1d1d", marginBottom: "0.4rem" }}>
+                    This action plan is{" "}
+                    <strong>
+                      {selectedPlan.overdueDays > 0 ? `${selectedPlan.overdueDays} day(s)` : "past"}
+                    </strong>{" "}
+                    overdue. Please provide a justification explaining the cause of delay.
+                  </div>
+                  <textarea
+                    id="overdueJustification"
+                    rows={2}
+                    required
+                    className="filter-input"
+                    style={{ width: "100%", height: "auto", background: "#fff", borderColor: "#fca5a5" }}
+                    placeholder="Explain the root cause of the delay beyond the target due date..."
+                    value={overdueJustification}
+                    onChange={(e) => setOverdueJustification(e.target.value)}
+                  />
+                </div>
+              )}
+
               <div className="field">
                 <label htmlFor="unifiedNotes">Progress / Fulfillment Notes</label>
                 <textarea
@@ -909,6 +977,20 @@ export default function ExecutionPage() {
                   </>
                 )}
               </div>
+              {verifyPlan.overdueJustification && (
+                <div
+                  style={{
+                    marginTop: "0.45rem",
+                    padding: "0.45rem 0.6rem",
+                    background: "#fef2f2",
+                    border: "1px solid #fecaca",
+                    borderRadius: "6px",
+                    color: "#991b1b",
+                  }}
+                >
+                  <strong>Overdue Justification:</strong> {verifyPlan.overdueJustification}
+                </div>
+              )}
               {verifyPlan.notes && (
                 <div style={{ marginTop: "0.4rem" }}>
                   <strong>Progress Notes:</strong> {verifyPlan.notes}

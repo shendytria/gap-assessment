@@ -228,7 +228,7 @@ func (s *Store) GetDashboardData(ctx context.Context, userID int, siteID, catego
 		}
 	}
 
-	// Breakdown by Site
+	// Breakdown by Site (cross-filtered by selected category if any)
 	siteRows, err := s.Pool.Query(ctx, `
 		SELECT s.site_code, s.site_name,
 		       COUNT(CASE WHEN ga.is_applicable AND NOT rc.is_info THEN 1 END)::int,
@@ -236,11 +236,13 @@ func (s *Store) GetDashboardData(ctx context.Context, userID int, siteID, catego
 		       COUNT(CASE WHEN ga.is_applicable AND NOT rc.is_info AND ga.status = '50' THEN 1 END)::int,
 		       COUNT(CASE WHEN ga.is_applicable AND NOT rc.is_info AND ga.status = '0' THEN 1 END)::int
 		FROM site s
-		LEFT JOIN gap_document g ON g.site_id = s.site_id AND g.workflow_status <> 'ARCHIVED'
+		LEFT JOIN gap_document g ON g.site_id = s.site_id
+		                        AND g.workflow_status <> 'ARCHIVED'
+		                        AND ($1::smallint IS NULL OR g.category_id = $1::smallint)
 		LEFT JOIN gap_analysis ga ON ga.gap_id = g.gap_id
 		LEFT JOIN regulation_clause rc ON rc.clause_id = ga.clause_id
 		GROUP BY s.site_code, s.site_name
-		ORDER BY s.site_code`)
+		ORDER BY s.site_code`, categoryID)
 	if err == nil {
 		defer siteRows.Close()
 		for siteRows.Next() {
@@ -257,7 +259,7 @@ func (s *Store) GetDashboardData(ctx context.Context, userID int, siteID, catego
 		}
 	}
 
-	// Breakdown by Category
+	// Breakdown by Category (cross-filtered by selected site if any)
 	catRows, err := s.Pool.Query(ctx, `
 		SELECT c.category_code, c.category_name,
 		       COUNT(CASE WHEN ga.is_applicable AND NOT rc.is_info THEN 1 END)::int,
@@ -265,11 +267,13 @@ func (s *Store) GetDashboardData(ctx context.Context, userID int, siteID, catego
 		       COUNT(CASE WHEN ga.is_applicable AND NOT rc.is_info AND ga.status = '50' THEN 1 END)::int,
 		       COUNT(CASE WHEN ga.is_applicable AND NOT rc.is_info AND ga.status = '0' THEN 1 END)::int
 		FROM category c
-		LEFT JOIN gap_document g ON g.category_id = c.category_id AND g.workflow_status <> 'ARCHIVED'
+		LEFT JOIN gap_document g ON g.category_id = c.category_id
+		                        AND g.workflow_status <> 'ARCHIVED'
+		                        AND ($1::smallint IS NULL OR g.site_id = $1::smallint)
 		LEFT JOIN gap_analysis ga ON ga.gap_id = g.gap_id
 		LEFT JOIN regulation_clause rc ON rc.clause_id = ga.clause_id
 		GROUP BY c.category_id, c.category_code, c.category_name
-		ORDER BY c.category_id`)
+		ORDER BY c.category_id`, siteID)
 	if err == nil {
 		defer catRows.Close()
 		for catRows.Next() {

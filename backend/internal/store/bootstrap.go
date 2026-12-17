@@ -44,14 +44,16 @@ func (s *Store) BootstrapAdmin(ctx context.Context, username, email, fullName, p
 	}
 
 	for _, mod := range allModules {
+		canEdit := mod != "AUDIT_TRAIL"
+		canApprove := mod != "AUDIT_TRAIL"
 		_, err := s.Pool.Exec(ctx, `
 			INSERT INTO gap.role_permission (role_id, module, can_view, can_edit, can_approve, can_download_pdf)
-			SELECT r.role_id, $1, TRUE, TRUE, TRUE, TRUE
+			SELECT r.role_id, $1, TRUE, $2, $3, TRUE
 			FROM gap.role r
 			WHERE r.role_code = 'CO_GAP_SUPERVISOR'
 			ON CONFLICT (role_id, module)
-			DO UPDATE SET can_view = TRUE, can_edit = TRUE, can_approve = TRUE, can_download_pdf = TRUE
-		`, mod)
+			DO UPDATE SET can_view = TRUE, can_edit = $2, can_approve = $3, can_download_pdf = TRUE
+		`, mod, canEdit, canApprove)
 		if err != nil {
 			slog.Warn("ensure supervisor permission", "module", mod, "err", err)
 		}

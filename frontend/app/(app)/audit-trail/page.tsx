@@ -100,7 +100,7 @@ export default function AuditTrailPage() {
         <div>
           <h1 className="page-title">Audit Trail</h1>
           <p className="muted" style={{ margin: "0.2rem 0 0" }}>
-            Complete audit trail recording all creations, modifications, verifications, and electronic signatures.
+            Read-only, immutable audit trail recording all creations, modifications, verifications, and electronic signatures.
           </p>
         </div>
       </div>

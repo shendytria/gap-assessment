@@ -71,8 +71,9 @@ type ActionPlanItem struct {
 	MonitoringStatus    string          `json:"monitoringStatus"` // 'Pending', 'On time', 'Overdue'
 	VerifiedByName      string          `json:"verifiedByName"`
 	VerifiedAt          *time.Time      `json:"verifiedAt"`
-	FulfillmentNotes    string          `json:"fulfillmentNotes"`
-	ReturnNotes         string          `json:"returnNotes"`
+	FulfillmentNotes     string          `json:"fulfillmentNotes"`
+	OverdueJustification string          `json:"overdueJustification"`
+	ReturnNotes          string          `json:"returnNotes"`
 	ReturnedByName      string          `json:"returnedByName"`
 	Notes               string          `json:"notes"`
 	EvidenceCount       int             `json:"evidenceCount"`
@@ -95,6 +96,7 @@ func computeMonitoringMetrics(item *ActionPlanItem, today time.Time) {
 		if item.DueDate == nil || !item.CloseDate.After(*item.DueDate) {
 			item.MonitoringStatus = "On time"
 		} else {
+			item.OverdueDays = int(item.CloseDate.Sub(*item.DueDate).Hours() / 24)
 			item.MonitoringStatus = "Overdue"
 		}
 		return
@@ -119,6 +121,7 @@ func (s *Store) queryActionPlans(ctx context.Context, actor *User, whereClause s
 		       ap.create_date, ap.due_date, ap.progress_pct, COALESCE(ap.progress_notes,''),
 		       ap.close_date,
 		       COALESCE(u_v.full_name,''), ap.verified_at, COALESCE(ap.fulfillment_notes,''),
+		       COALESCE(ap.overdue_justification,''),
 		       COALESCE(g.return_notes,''), COALESCE(u_ret.full_name,''),
 		       (g.stage1_approved_at IS NOT NULL) AS stage1_approved,
 		       COALESCE(ga.dept_in_control_id = $1::int
@@ -169,6 +172,7 @@ func (s *Store) queryActionPlans(ctx context.Context, actor *User, whereClause s
 			&item.CreateDate, &item.DueDate, &item.ProgressPct, &item.ProgressNotes,
 			&item.CloseDate,
 			&item.VerifiedByName, &item.VerifiedAt, &item.FulfillmentNotes,
+			&item.OverdueJustification,
 			&item.ReturnNotes, &item.ReturnedByName,
 			&stage1Approved, &matchesActorDept,
 		); err != nil {
@@ -361,10 +365,11 @@ type UploadedEvidenceFile struct {
 }
 
 type UpdateActionPlanReq struct {
-	ProgressStatus string                `json:"progressStatus"` // "IN_PROGRESS" | "COMPLETED"
-	Notes          string                `json:"notes"`
-	EvidenceText   string                `json:"evidenceText"`
-	UploadedFile   *UploadedEvidenceFile `json:"-"`
+	ProgressStatus       string                `json:"progressStatus"` // "IN_PROGRESS" | "COMPLETED"
+	Notes                string                `json:"notes"`
+	OverdueJustification string                `json:"overdueJustification"`
+	EvidenceText         string                `json:"evidenceText"`
+	UploadedFile         *UploadedEvidenceFile `json:"-"`
 }
 
 func verifyPICPlanAccessTx(ctx context.Context, tx pgx.Tx, actor *User, planID int64) (gapID int, gapNo string, siteID int, createDate time.Time, wfStatus string, stage1Approved bool, execStatus string, dueDate *time.Time, err error) {
@@ -441,13 +446,21 @@ func (s *Store) UpdateActionPlan(ctx context.Context, actor *User, planID int64,
 	}
 
 	return s.WithTx(ctx, actor.ID, func(tx pgx.Tx) error {
-		gapID, gapNo, siteID, _, _, _, execStatus, _, err := verifyPICPlanAccessTx(ctx, tx, actor, planID)
+		gapID, gapNo, siteID, _, _, _, execStatus, dueDate, err := verifyPICPlanAccessTx(ctx, tx, actor, planID)
 		if err != nil {
 			return err
 		}
 		if execStatus == "PENDING_VERIFICATION" || execStatus == "VERIFIED" {
 			return httpx.NewError(http.StatusConflict, "WORKFLOW_LOCKED",
 				"This action plan has already been submitted for Supervisor verification or is already verified.")
+		}
+
+		now := time.Now()
+		today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+		trimmedOverdueJust := strings.TrimSpace(req.OverdueJustification)
+		if dueDate != nil && today.After(*dueDate) && trimmedOverdueJust == "" {
+			return httpx.NewError(http.StatusBadRequest, "OVERDUE_JUSTIFICATION_REQUIRED",
+				"Overdue justification is required because this action plan has passed its target due date.")
 		}
 
 		// Save optional text evidence
@@ -492,9 +505,10 @@ func (s *Store) UpdateActionPlan(ctx context.Context, actor *User, planID int64,
 				    progress_pct = 100,
 				    close_date = GREATEST(create_date, CURRENT_DATE),
 				    fulfillment_notes = NULLIF($2,''),
-				    progress_notes = NULLIF($2,'')
+				    progress_notes = NULLIF($2,''),
+				    overdue_justification = COALESCE(NULLIF($3,''), overdue_justification)
 				WHERE action_plan_id = $1`,
-				planID, trimmedNotes); err != nil {
+				planID, trimmedNotes, trimmedOverdueJust); err != nil {
 				return err
 			}
 
@@ -519,9 +533,10 @@ func (s *Store) UpdateActionPlan(ctx context.Context, actor *User, planID int64,
 				    progress_pct = 50,
 				    close_date = NULL,
 				    fulfillment_notes = NULLIF($2,''),
-				    progress_notes = NULLIF($2,'')
+				    progress_notes = NULLIF($2,''),
+				    overdue_justification = COALESCE(NULLIF($3,''), overdue_justification)
 				WHERE action_plan_id = $1`,
-				planID, trimmedNotes); err != nil {
+				planID, trimmedNotes, trimmedOverdueJust); err != nil {
 				return err
 			}
 		}

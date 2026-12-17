@@ -709,14 +709,19 @@ export default function SettingsPage() {
       {/* Delegations Tab */}
       {tab === "delegations" && (
         <>
+          {!isSupervisor && (
+            <div className="muted small" style={{ marginBottom: "0.65rem" }}>
+              View-only mode: Creating or revoking approval delegations is restricted to Co Gap Supervisor.
+            </div>
+          )}
           <div className="table-wrap">
             <table className="table">
               <thead>
                 <tr>
                   <th>Site</th>
                   <th>Role</th>
-                  <th>Principal (Approver Asli)</th>
-                  <th>Delegate (Pengganti)</th>
+                  <th>Principal (Original Approver)</th>
+                  <th>Delegate (Authorized Replacement)</th>
                   <th>Start Date</th>
                   <th>End Date</th>
                   <th>Reason</th>
@@ -1024,7 +1029,7 @@ export default function SettingsPage() {
               </div>
 
               <div className="field">
-                <label htmlFor="d_delegate">Delegate Approver (Pengganti Berwenang) <span style={{ color: "#c52a2a" }}>*</span></label>
+                <label htmlFor="d_delegate">Delegate Approver (Authorized Replacement) <span style={{ color: "#c52a2a" }}>*</span></label>
                 <select
                   id="d_delegate"
                   className="filter-select"
@@ -1200,7 +1205,7 @@ export default function SettingsPage() {
             </div>
             <div style={{ padding: "0.5rem 0 1rem", fontSize: "0.9rem", color: "var(--text)" }}>
               Are you sure you want to revoke (<strong>Revoke</strong>) delegation of approval authority from{" "}
-              <strong>{revokeTarget.principalName}</strong> ke <strong>{revokeTarget.delegateName}</strong> ({revokeTarget.siteCode})?
+              <strong>{revokeTarget.principalName}</strong> to <strong>{revokeTarget.delegateName}</strong> ({revokeTarget.siteCode})?
               <div style={{ marginTop: "0.75rem", padding: "0.6rem 0.85rem", background: "#fef2f2", border: "1px solid #fee2e2", borderRadius: "6px", fontSize: "0.82rem", color: "#991b1b" }}>
                 Approval authority will be immediately returned to the original approver, and this revocation action will be recorded in the audit trail.
               </div>

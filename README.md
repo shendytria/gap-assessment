@@ -1,10 +1,6 @@
 # Gap Assessment Online — Kalbe Consumer Health
 
-Aplikasi **Gap Assessment Online** untuk mengelola evaluasi pemenuhan regulasi baru dan revisi klausul demi klausul, penyusunan tindakan perbaikan (*action plan*), persetujuan elektronik berjenjang (ERES), pemantauan eksekusi, serta pelaporan kepatuhan (*compliance rate*) multi-site Kalbe Consumer Health (**Cikarang / CKR**, **Pulogadung / PLG**, **Pulomas / PLM**).
-
-Mengacu pada:
-* **URS Gap Assessment Online (`URS1-26-SFT-QS-002.00`)**
-* **WI-QO-QS-1023.04** (*Panduan Penyusunan Gap Analysis Legal & Other Requirements Compliance*)
+Aplikasi **Gap Assessment Online** untuk mengelola evaluasi pemenuhan regulasi baru dan revisi klausul demi klausul, penyusunan tindakan perbaikan (*action plan*), persetujuan elektronik berjenjang (ERES), pemantauan eksekusi, serta pelaporan kepatuhan (*compliance rate*) multi-site Kalbe Consumer Health (**Cikarang / CKR**, **Pulogadung / PLG**, **Saka Farma Laboratories / SFL**).
 
 ---
 
@@ -125,7 +121,7 @@ Buka browser ke **`http://localhost:3000`**, lalu login menggunakan akun admin a
 * **Password**: `Gap12345` *(sistem akan langsung meminta ganti password minimal 8 karakter dengan kombinasi huruf kapital dan angka)*
 
 Setelah masuk sebagai Admin (`Co Gap Supervisor`), buka menu **Settings** untuk menambahkan:
-1. **Departments** per site (`CKR`, `PLG`, `PLM`), dan
+1. **Departments** per site (`CKR`, `PLG`, `SFL`), dan
 2. **Users** sesuai peran masing-masing (*Co Gap Staff*, *PIC Area*, *Manager Area*, *Co Gap Manager*, *QA Manager*, *QO Head*).
 
 ---
