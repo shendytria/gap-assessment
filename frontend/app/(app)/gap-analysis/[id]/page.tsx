@@ -47,6 +47,8 @@ type GapAnalysisRow = {
   relatedDocument: string;
   proposedStatus: string | null;
   status: string | null;
+  changeType?: string;
+  carriedFromId?: number | null;
   actionPlanId: number | null;
   actionPlanText: string;
   picUserId: number | null;
@@ -1378,6 +1380,39 @@ export default function GapAnalysisDetailPage() {
                     <strong>{c.clauseNo}</strong>
                     {c.chapter && <div style={{ fontSize: "0.75rem", color: "var(--muted)" }}>{c.chapter}</div>}
                     {isInfoRow && <span className="badge badge-gray" style={{ marginTop: "0.2rem" }}>INFO</span>}
+                    {!isInfoRow && c.changeType === "UNCHANGED" && (
+                      <div style={{ marginTop: "0.25rem" }}>
+                        <span
+                          className="badge badge-ok"
+                          style={{ fontSize: "0.68rem", padding: "0.1rem 0.4rem" }}
+                          title="Unchanged from previous revision — evaluation carried forward automatically"
+                        >
+                          Carried Forward
+                        </span>
+                      </div>
+                    )}
+                    {!isInfoRow && c.changeType === "CHANGED" && (
+                      <div style={{ marginTop: "0.25rem" }}>
+                        <span
+                          className="badge badge-warn"
+                          style={{ fontSize: "0.68rem", padding: "0.1rem 0.4rem" }}
+                          title="Clause modified from previous revision — requires re-evaluation"
+                        >
+                          Modified
+                        </span>
+                      </div>
+                    )}
+                    {!isInfoRow && c.changeType === "NEW" && (
+                      <div style={{ marginTop: "0.25rem" }}>
+                        <span
+                          className="badge badge-info"
+                          style={{ fontSize: "0.68rem", padding: "0.1rem 0.4rem" }}
+                          title="Newly added clause in this revision"
+                        >
+                          New Clause
+                        </span>
+                      </div>
+                    )}
                   </td>
                   <td>
                     <div style={{ maxHeight: "110px", overflowY: "auto", whiteSpace: "pre-wrap" }}>

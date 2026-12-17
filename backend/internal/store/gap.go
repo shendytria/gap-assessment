@@ -69,6 +69,8 @@ type GapAnalysisRow struct {
 	RelatedDocument     string     `json:"relatedDocument"`
 	ProposedStatus      *string    `json:"proposedStatus"` // '100', '50', '0'
 	Status              *string    `json:"status"`         // final: '100', '50', '0', 'NA'
+	ChangeType          string     `json:"changeType"`     // 'NEW', 'CHANGED', 'UNCHANGED', ''
+	CarriedFromID       *int64     `json:"carriedFromId"`
 	ActionPlanID        *int64     `json:"actionPlanId"`
 	ActionPlanText      string     `json:"actionPlanText"`
 	PICUserID           *int       `json:"picUserId"`
@@ -265,6 +267,7 @@ func (s *Store) GetGapDocumentDetail(ctx context.Context, gapID int) (*GapDocume
 		       ga.dept_in_control_all, ga.co_dept_all,
 		       ga.in_procedure, ga.in_practice, COALESCE(ga.actual_condition,''), COALESCE(ga.related_document,''),
 		       ga.proposed_status::text, ga.status::text,
+		       COALESCE(ga.change_type::text,''), ga.carried_from_id,
 		       ap.action_plan_id, COALESCE(ap.plan_text,''), ap.pic_user_id, COALESCE(ap.pic_initials,''), ap.due_date,
 		       COALESCE(ap.execution_status,''),
 		       COALESCE((
@@ -303,6 +306,7 @@ func (s *Store) GetGapDocumentDetail(ctx context.Context, gapID int) (*GapDocume
 			&row.DeptInControlAll, &row.CoDeptAll,
 			&row.InProcedure, &row.InPractice, &row.ActualCondition, &row.RelatedDocument,
 			&row.ProposedStatus, &row.Status,
+			&row.ChangeType, &row.CarriedFromID,
 			&row.ActionPlanID, &row.ActionPlanText, &row.PICUserID, &row.PICInitials, &row.DueDate,
 			&row.ExecutionStatus, &row.EvidenceSummary, &row.ApVerifiedByName, &row.ApVerifiedByInitials,
 			&row.VerifiedByName, &row.VerifiedAt, &row.VerificationNotes); err != nil {
