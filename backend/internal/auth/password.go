@@ -41,7 +41,7 @@ func PolicyViolations(password, defaultPassword string) []string {
 	if !hasDigit {
 		v = append(v, "Password must contain at least one number.")
 	}
-	if strings.EqualFold(password, defaultPassword) {
+	if defaultPassword != "" && strings.EqualFold(password, defaultPassword) {
 		v = append(v, "Password must not be the default password.")
 	}
 	return v

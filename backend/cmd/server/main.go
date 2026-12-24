@@ -43,7 +43,7 @@ func run() error {
 		return err
 	}
 
-	if err := db.BootstrapAdmin(ctx, cfg.InitialAdminUsername, cfg.InitialAdminEmail, cfg.InitialAdminFullName, cfg.InitialAdminPassword, cfg.BcryptCost); err != nil {
+	if err := db.BootstrapAdmin(ctx, cfg.InitialAdminUsername, cfg.InitialAdminEmail, cfg.InitialAdminFullName, cfg.EffectiveInitialAdminPassword(), cfg.BcryptCost); err != nil {
 		slog.Warn("bootstrap admin", "err", err)
 	}
 

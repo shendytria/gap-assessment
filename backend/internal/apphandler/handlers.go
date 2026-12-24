@@ -223,7 +223,12 @@ func (h *Handler) handleCreateUser(w http.ResponseWriter, r *http.Request) {
 		httpx.Fail(w, err)
 		return
 	}
-	hash, err := auth.HashPassword(h.cfg.DefaultPassword, h.cfg.BcryptCost)
+	defaultPwd := h.cfg.EffectiveDefaultPassword()
+	if defaultPwd == "" {
+		httpx.Fail(w, httpx.NewError(http.StatusInternalServerError, "CONFIG_ERROR", "DEFAULT_PASSWORD is not configured in environment (.env)."))
+		return
+	}
+	hash, err := auth.HashPassword(defaultPwd, h.cfg.BcryptCost)
 	if err != nil {
 		httpx.Fail(w, err)
 		return

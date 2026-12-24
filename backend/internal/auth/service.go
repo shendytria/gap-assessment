@@ -129,7 +129,7 @@ func (s *Service) ChangePassword(ctx context.Context, u *store.User, sessionID, 
 	if !CheckPassword(u.PasswordHash, current) {
 		return httpx.NewError(http.StatusBadRequest, "WRONG_CURRENT_PASSWORD", "Current password is incorrect.")
 	}
-	if v := PolicyViolations(next, s.cfg.DefaultPassword); len(v) > 0 {
+	if v := PolicyViolations(next, s.cfg.EffectiveDefaultPassword()); len(v) > 0 {
 		return &httpx.Error{Status: http.StatusUnprocessableEntity, Code: "WEAK_PASSWORD", Message: strings.Join(v, " ")}
 	}
 

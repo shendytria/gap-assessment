@@ -4,25 +4,20 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"golang.org/x/crypto/bcrypt"
 )
 
 // BootstrapAdmin ensures that the initial admin account exists and has full access permissions.
-// If the database has no admin/supervisor or if the configured admin does not exist, it creates the admin
-// with must_change_password = true, allowing seamless first-login onboarding.
+// Credentials must be provided via environment variables (.env); no hardcoded credentials are used.
 func (s *Store) BootstrapAdmin(ctx context.Context, username, email, fullName, password string, bcryptCost int) error {
-	if username == "" {
-		username = "admin"
-	}
-	if email == "" {
-		email = "admin@kalbeconsumerhealth.co.id"
-	}
+	username = strings.TrimSpace(username)
+	email = strings.TrimSpace(email)
+	fullName = strings.TrimSpace(fullName)
+	password = strings.TrimSpace(password)
 	if fullName == "" {
 		fullName = "System Administrator"
-	}
-	if password == "" {
-		password = "Gap12345"
 	}
 	if bcryptCost < 10 || bcryptCost > 15 {
 		bcryptCost = 12
@@ -59,7 +54,13 @@ func (s *Store) BootstrapAdmin(ctx context.Context, username, email, fullName, p
 		}
 	}
 
-	// 2. Check if admin user already exists (by username or email)
+	// 2. Skip admin seeding if initial admin credentials are not configured in .env
+	if username == "" || email == "" || password == "" {
+		slog.Warn("bootstrap admin skipped: INITIAL_ADMIN_USERNAME, INITIAL_ADMIN_EMAIL, and INITIAL_ADMIN_PASSWORD must be configured in .env")
+		return nil
+	}
+
+	// Check if admin user already exists (by username or email)
 	var existingID int
 	err := s.Pool.QueryRow(ctx, `
 		SELECT user_id FROM gap.users

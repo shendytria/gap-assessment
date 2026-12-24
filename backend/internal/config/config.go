@@ -71,22 +71,22 @@ func Load() (*Config, error) {
 		CookieName:           env("COOKIE_NAME", "gap_session"),
 		CookieSecure:         envBool("COOKIE_SECURE", true),
 		AllowedOrigins:       splitCSV(env("ALLOWED_ORIGINS", "http://localhost:3000")),
-		SMTPHost:             env("SMTP_HOST", "kalbeconsumerhealth-com.mail.protection.outlook.com"),
+		SMTPHost:             env("SMTP_HOST", ""),
 		SMTPPort:             envInt("SMTP_PORT", 25),
 		SMTPUser:             env("SMTP_USER", ""),
 		SMTPPass:             env("SMTP_PASS", ""),
-		SMTPSender:           env("SMTP_SENDER", "notifikasi.gapassessmentonline@kalbeconsumerhealth.co.id"),
+		SMTPSender:           env("SMTP_SENDER", ""),
 		SMTPSecure:           envBool("SMTP_SECURE", false),
-		InitialAdminUsername: env("INITIAL_ADMIN_USERNAME", "admin"),
-		InitialAdminEmail:    env("INITIAL_ADMIN_EMAIL", "admin@kalbeconsumerhealth.co.id"),
-		InitialAdminPassword: env("INITIAL_ADMIN_PASSWORD", "Gap12345"),
+		InitialAdminUsername: env("INITIAL_ADMIN_USERNAME", ""),
+		InitialAdminEmail:    env("INITIAL_ADMIN_EMAIL", ""),
+		InitialAdminPassword: env("INITIAL_ADMIN_PASSWORD", ""),
 		InitialAdminFullName: env("INITIAL_ADMIN_FULLNAME", "System Administrator"),
 		SessionIdle:          time.Duration(envInt("SESSION_IDLE_MINUTES", 30)) * time.Minute,
 		PasswordMaxAge:       time.Duration(envInt("PASSWORD_MAX_AGE_DAYS", 90)) * 24 * time.Hour,
 		PasswordHistory:      envInt("PASSWORD_HISTORY", 5),
 		MaxFailedLogins:      envInt("MAX_FAILED_LOGINS", 5),
 		LockoutDuration:      time.Duration(envInt("LOCKOUT_MINUTES", 15)) * time.Minute,
-		DefaultPassword:      env("DEFAULT_PASSWORD", "Gap12345"),
+		DefaultPassword:      env("DEFAULT_PASSWORD", ""),
 		BcryptCost:           envInt("BCRYPT_COST", 12),
 	}
 	if c.DatabaseURL == "" {
@@ -96,6 +96,22 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("BCRYPT_COST harus antara 10 dan 15")
 	}
 	return c, nil
+}
+
+// ResolvePasswordTemplate replaces dynamic placeholders such as {YEAR} with the current year.
+func ResolvePasswordTemplate(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	return strings.ReplaceAll(raw, "{YEAR}", strconv.Itoa(time.Now().Year()))
+}
+
+func (c *Config) EffectiveInitialAdminPassword() string {
+	return ResolvePasswordTemplate(strings.TrimSpace(c.InitialAdminPassword))
+}
+
+func (c *Config) EffectiveDefaultPassword() string {
+	return ResolvePasswordTemplate(strings.TrimSpace(c.DefaultPassword))
 }
 
 func env(k, def string) string {
